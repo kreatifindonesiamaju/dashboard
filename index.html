@@ -84,6 +84,8 @@ article h3{font-size:17px;line-height:1.35;font-weight:600;display:-webkit-box;-
 .empty{padding:44px 16px;text-align:center;color:var(--mute);background:var(--soft);border-radius:12px;margin-top:16px}
 dialog{border:0;border-radius:14px;padding:0;width:min(680px,calc(100% - 20px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#000a}
+.pv{display:block;width:100%;height:min(66vh,640px);border:0;border-radius:12px;background:#0f1216}
+.pvn{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-weight:600}
 .dh{position:sticky;top:0;background:var(--bg);display:flex;gap:12px;align-items:flex-start;padding:15px 16px;border-bottom:1px solid var(--line);z-index:1}
 .dh h2{flex:1;font-size:19px;line-height:1.25}
 .dh button{flex:none;width:44px;padding:0}
@@ -143,7 +145,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ICON = {
   ok: '<path d="M4 12.5l5 5L20 6.5"/>', wait: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', none: '<path d="M6 12h12"/>',
-  down: '<path d="M12 4v11m-5-4.5l5 5 5-5M5 20h14"/>', up: '<path d="M12 16V5m-5 4.5l5-5 5 5M5 20h14"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/>',
+  eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>', down: '<path d="M12 4v11m-5-4.5l5 5 5-5M5 20h14"/>', up: '<path d="M12 16V5m-5 4.5l5-5 5 5M5 20h14"/>', copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M15 5H6a2 2 0 0 0-2 2v9"/>',
   x: '<path d="M6 6l12 12M18 6L6 18"/>', reload: '<path d="M20 11a8 8 0 1 0-2 6.500M20 4v7h-7"/>',
   gear: '<path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.500" cy="7" r="2.500"/><circle cx="8.500" cy="17" r="2.500"/>'
 };
@@ -320,7 +322,20 @@ function card(i) {
   else if (edOk(i)) a = (i.edit.length ? (i.edit.length > 3 ? btn('detail', `Download ${i.edit.length} ${files}`, 'down', st === 'post') : fileBtns(i.edit, files, st === 'post')) : '') + (st === 'post' ? btn('caption', 'Salin caption', 'copy') : '') + btn('rilis', st === 'done' ? 'Rilis WhatsApp' : 'Isi link dan rilis', '', st === 'done' && !i.edit.length);
   return `<article data-row="${i.row}"><div class="ttl">${logo(i.account)}<h3>${esc(i.title || 'Judul belum ditulis')}</h3></div>
   <p class="meta">${editor(i.creator)}<span>File <b>${esc(i.fileName)}</b></span>${i.account ? `<span>${esc(i.account)}</span>` : ''}${i.carousel ? '<span>Carousel</span>' : ''}${i.stamp ? `<span>${esc(i.stamp)}</span>` : ''}${i.ready && !i.caption ? '<span class="err">Caption kosong</span>' : ''}</p>
-  ${steps(i)}<div class="act">${a}${btn('detail', 'Detail')}</div></article>`;
+  ${steps(i)}<div class="act">${pvBtn(i)}${a}${btn('detail', 'Detail')}</div></article>`;
+}
+
+/* Preview editan lewat pemutar Drive, lengkap dengan caption supaya bisa dicocokkan sebelum upload. */
+const canPreview = i => i.edit.some(fileId);
+const pvBtn = (i, pri) => canPreview(i) ? btn('preview', 'Preview', 'eye', pri) : '';
+function previewEdit(i, n = 0) {
+  const all = i.edit.filter(fileId), u = all[n];
+  S.open = i; S.pv = n;
+  openDlg(i.title || 'Judul belum ditulis', `<section><iframe class="pv" src="https://drive.google.com/file/d/${fileId(u)}/preview" title="Preview ${esc(i.fileName)}" allow="autoplay; fullscreen" allowfullscreen></iframe>
+  ${all.length > 1 ? `<div class="pvn"><button data-act="pv-prev"${n ? '' : ' disabled'}>Sebelumnya</button><span>${n + 1} dari ${all.length}</span><button data-act="pv-next"${n < all.length - 1 ? '' : ' disabled'}>Berikutnya</button></div>` : ''}
+  ${i.carousel ? '' : '<p class="hint" style="margin-top:10px">Video yang baru diupload kadang perlu beberapa menit diproses Drive sebelum bisa diputar.</p>'}
+  <div class="act">${fileBtns([u], i.carousel ? 'gambar' : 'video', true)}${link(web(u), 'Buka di Drive')}${btn('up-edit', 'Ganti editan', 'up')}</div></section>
+  <section><p class="meta">${editor(i.creator)}<span>File <b>${esc(i.fileName)}</b></span>${i.account ? `<span>${esc(i.account)}</span>` : ''}</p><h3>Caption</h3><p class="txt">${esc(i.caption || 'Belum diisi di sheet.')}</p><div class="act">${i.caption ? btn('caption', 'Salin caption', 'copy') : ''}</div></section>`);
 }
 
 /* ---------- Dialog ---------- */
@@ -329,7 +344,7 @@ function openDlg(title, html) { $('dlgT').textContent = title; $('dlgB').innerHT
 function detail(i) {
   S.open = i;
   const manual = (k, t) => `<details><summary class="hint">Sudah ada di Drive? Tempel linknya</summary><div class="act" style="margin-top:8px"><input id="url-${k}" type="url" placeholder="https://drive.google.com/…" aria-label="Link ${t}" style="flex:3 1 200px">${btn('set-' + k, 'Simpan link')}</div></details>`;
-  const part = (t, urls, k, label, up) => `<section><h3>${t}</h3><div class="act">${fileBtns(urls, label)}${urls.filter(fileId).slice(0, 1).map(u => link(web(u), 'Lihat di Drive')).join('')}${btn('up-' + k, urls.length ? 'Ganti file' : up, 'up', !urls.length)}</div>${manual(k, label)}</section>`;
+  const part = (t, urls, k, label, up) => `<section><h3>${t}</h3><div class="act">${k === 'edit' ? pvBtn(i) : ''}${fileBtns(urls, label)}${urls.filter(fileId).slice(0, 1).map(u => link(web(u), 'Lihat di Drive')).join('')}${btn('up-' + k, urls.length ? 'Ganti file' : up, 'up', !urls.length)}</div>${manual(k, label)}</section>`;
   openDlg(i.title || 'Judul belum ditulis', `${steps(i)}<p class="meta"><span>Nama file <b>${esc(i.fileName)}</b></span><span>Editor ${editor(i.creator)}</span>${i.account ? `<span>${esc(i.account)}</span>` : ''}</p>
   ${i.asset.length ? `<section><h3>Sumber</h3><div class="act">${i.asset.map((u, n) => link(web(u), 'Buka sumber' + (i.asset.length > 1 ? ' ' + (n + 1) : ''))).join('')}</div></section>` : ''}
   <section><h3>Script</h3><p class="txt">${esc(i.script)}</p><div class="act">${btn('copy-script', 'Salin script', 'copy')}${link(cur().sheetUrl + '&range=A' + i.row, 'Buka di sheet')}</div></section>
@@ -472,6 +487,7 @@ $('month').addEventListener('change', e => { S.day = null; $('days').innerHTML =
 $('reload').addEventListener('click', () => load());
 $('gear').addEventListener('click', settings);
 $('dlgX').addEventListener('click', () => $('dlg').close());
+$('dlg').addEventListener('close', () => $('dlgB').querySelectorAll('iframe').forEach(f => f.remove()));
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
 $('file').addEventListener('change', () => { const f = [...$('file').files]; if (f.length && pending) upload(f, pending); pending = null; });
 document.addEventListener('input', e => {
@@ -487,6 +503,8 @@ document.addEventListener('click', async e => {
   if (a === 'detail' || a === 'script') detail(i);
   else if (a === 'rilis') rilis(i);
   else if (a === 'gabung') gabung(i);
+  else if (a === 'preview') previewEdit(i);
+  else if (a === 'pv-prev' || a === 'pv-next') previewEdit(i, S.pv + (a === 'pv-next' ? 1 : -1));
   else if (a === 'copy-gab') copy($('gprev').textContent, 'Rilis tersalin. Tinggal tempel di WhatsApp.');
   else if (a === 'caption') i.caption ? copy(i.caption, 'Caption tersalin.') : say('Caption belum diisi di sheet.');
   else if (a === 'check') {
