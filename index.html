@@ -284,13 +284,16 @@ function rilisPanel() {
   return `<section class="raws"><div><h3>Rilis gabungan ${day[0].date.d} ${MON[day[0].date.m]}</h3><span class="hint">Konten yang sama di semua akun jadi satu rilis.</span></div>${groups.map(g => { const n = linkCount(g), all = g.length * cur().platforms.length;
     return `<div class="raw" data-row="${g[0].row}"><div><b style="font-size:16px">${esc(g[0].title)}</b><p class="meta"><span>${esc(g.map(x => x.account).join(', '))}</span><span${n === all ? ' style="color:var(--ok);font-weight:600"' : ''}>${n}/${all} link</span></p></div><div class="act">${btn('gabung', 'Rilis gabungan', 'copy', n === all)}</div></div>`; }).join('')}</section>`;
 }
-const releaseAll = (g, src) => [src.title, plainCaption(src.caption), ...g.map(x => { const L = cur().platforms.filter(p => x.links[p]).map(p => PLAT[p] + '\n' + x.links[p]); return L.length ? `*${x.account}*\n` + L.join('\n') : ''; })].filter(Boolean).join('\n\n');
+/* Format dari tim: isi script (sama untuk semua akun, tanpa headline dan timestamp), lalu link per akun. */
+const ORDER = ['netivox', 'indovox', 'creativsonix'];
+const rank = x => { const n = ORDER.indexOf(String(x.account).trim().toLowerCase()); return n < 0 ? ORDER.length : n; };
+const gist = i => { const t = String(i.script), m = t.match(/^\s*time\s*stamp.*$/im); return (m ? t.slice(m.index + m[0].length) : t.replace(/^\s*headline.*$/im, '')).trim() || plainCaption(i.caption); };
+const releaseAll = g => [gist(g[0]), ...g.flatMap(x => { const L = cur().platforms.filter(p => x.links[p]).map(p => PLAT[p] + ' ' + x.links[p]); return L.length ? [x.account, ...L] : []; })].filter(Boolean).join('\n\n');
 function gabung(i) {
-  const g = sameRaw(i), src = g.find(x => x.account === store.get('rilisAkun')) || g[0], t = releaseAll(g, src);
+  const g = sameRaw(i).sort((a, b) => rank(a) - rank(b)), t = releaseAll(g);
   const miss = g.flatMap(x => cur().platforms.filter(p => !x.links[p]).map(p => PLAT[p] + ' ' + x.account));
   S.open = i;
-  openDlg('Rilis gabungan', `<section><label>Judul dan caption dari akun<select id="g-src">${g.map(x => `<option value="${x.row}"${x === src ? ' selected' : ''}>${esc(x.account)}: ${esc(x.title)}</option>`).join('')}</select></label></section>
-  <section><h3>Hasil rilis</h3><p class="txt" id="gprev" style="max-height:none">${esc(t)}</p><p class="hint">${miss.length ? 'Belum ada link ' + esc(miss.join(', ')) + '. Isi lewat kartu akunnya, lalu buka rilis ini lagi.' : 'Semua link lengkap. Nama akun akan tampil tebal di WhatsApp.'}</p>
+  openDlg('Rilis gabungan', `<section><h3>Hasil rilis</h3><p class="txt" id="gprev" style="max-height:none">${esc(t)}</p><p class="hint">${miss.length ? 'Belum ada link ' + esc(miss.join(', ')) + '. Isi lewat kartu akunnya, lalu buka rilis ini lagi.' : 'Semua link lengkap.'}</p>
   <div class="act">${btn('copy-gab', 'Salin rilis', 'copy', true)}<a class="btn" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(t))}">Buka WhatsApp</a></div></section>`);
 }
 
@@ -465,7 +468,6 @@ $('gear').addEventListener('click', settings);
 $('dlgX').addEventListener('click', () => $('dlg').close());
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
 $('file').addEventListener('change', () => { const f = [...$('file').files]; if (f.length && pending) upload(f, pending); pending = null; });
-document.addEventListener('change', e => { if (e.target.id !== 'g-src') return; const x = cur().items.find(x => x.row === Number(e.target.value)); store.set('rilisAkun', x.account); gabung(S.open); $('g-src').focus(); });
 document.addEventListener('input', e => {
   if (e.target.id === 'bulk') {
     let n = 0;
