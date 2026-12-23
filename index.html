@@ -34,6 +34,7 @@ header .in{position:relative}
 .accs button{padding:6px 14px 6px 8px;border-radius:99px;flex:none}
 .accs button:first-child{padding-left:14px}
 .accs [aria-pressed=true]{border-color:var(--sky);background:var(--skyl)}
+.ed{display:inline-block;padding:1px 11px;border-radius:99px;font-weight:600;font-size:14px;color:var(--ink);background:var(--ed,#eef0f2);border:1px solid var(--edl,#d3d8dd)}
 .ttl{display:flex;gap:11px;align-items:flex-start}
 .ttl h3{flex:1}
 .ttl .logo{width:40px;height:40px}
@@ -60,7 +61,7 @@ select,input,textarea{min-height:44px;font-size:16px;border:1px solid var(--line
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}
 article{border:1px solid var(--line);border-radius:16px;padding:18px;display:flex;flex-direction:column;gap:11px;background:var(--bg)}
 article h3{font-size:17px;line-height:1.35;font-weight:600;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
-.meta{font-size:14px;color:var(--mute);display:flex;flex-wrap:wrap;gap:2px 12px}
+.meta{font-size:14px;color:var(--mute);display:flex;align-items:center;flex-wrap:wrap;gap:2px 12px}
 .meta b{color:var(--ink)}
 .steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;padding:0;margin:0;list-style:none}
 .steps li{font-size:13px;line-height:1.2;font-weight:600;border-radius:9px;padding:7px 3px;border:1px solid transparent;display:flex;flex-direction:column;align-items:center;gap:3px;text-align:center;background:var(--soft);color:var(--mute)}
@@ -226,6 +227,7 @@ function render() {
   if (!people.includes(S.creator)) S.creator = '';
   if (S.ws === 'clip' && !accs.includes(S.account)) S.account = '';
   $('creator').innerHTML = opts('Semua editor', people, S.creator);
+  { const c = edOf(S.creator); $('creator').style.background = c ? c[0] : ''; $('creator').style.borderColor = c ? c[1] : ''; }
   $('account').innerHTML = ['', ...accs].map(a => `<button data-acc="${esc(a)}" aria-pressed="${a === S.account}">${logo(a)}${esc(a || 'Semua akun')}</button>`).join(''); $('account').hidden = S.ws !== 'clip';
   $('month').innerHTML = D.tabs.map(t => `<option value="${esc(t.id)}"${t.id === D.tabId ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
   $('sheet').href = web(D.sheetUrl);
@@ -259,6 +261,10 @@ function steps(i) {
     (S.ws === 'bsr' ? (i.needsVo ? s(voOk(i), 'VO siap', 'VO belum') : li('', 'none', 'Tanpa VO')) : i.raw.length || !edOk(i) ? s(i.raw.length, 'Raw cut siap', 'Raw cut belum') : li('', 'none', 'Tanpa raw cut')) +
     s(edOk(i), 'Editan siap', 'Editan belum') + s(i.uploaded, 'Terupload', 'Belum upload') + '</ul>';
 }
+/* Warna editor sama dengan warna baris di sheet: [isi, garis tepi]. Editor baru memakai abu-abu. */
+const EDITOR = {cikal: ['#d9d2e9', '#b4a7d6'], ian: ['#d9ead3', '#b0d3a4'], renda: ['#cfe2f3', '#9fc5e8'], fasha: ['#fff2cc', '#f0d68a']};
+const edOf = n => EDITOR[String(n).trim().toLowerCase()];
+const editor = n => { const c = edOf(n); return n ? `<span class="ed"${c ? ` style="--ed:${c[0]};--edl:${c[1]}"` : ''}>${esc(n)}</span>` : ''; };
 const link = (u, t, ic, pri) => `<a class="btn${pri ? ' pri' : ''}" href="${esc(u)}" target="_blank" rel="noopener">${ic ? icon(ic) : ''}${esc(t)}</a>`;
 const btn = (a, t, ic, pri) => `<button data-act="${a}"${pri ? ' class="pri"' : ''}>${ic ? icon(ic) : ''}${esc(t)}</button>`;
 const fileBtns = (urls, t, pri) => urls.map((u, n) => link(dl(u), (fileId(u) ? 'Download ' : 'Buka folder ') + t + (urls.length > 1 ? ' ' + (n + 1) : ''), 'down', pri)).join('');
@@ -271,7 +277,7 @@ function rawPanel() {
   const done = groups.filter(g => g[0].raw.length).length;
   return `<section class="raws"><div><h3>Raw cut ${day[0].date.d} ${MON[day[0].date.m]}</h3><span class="hint">${done}/${groups.length} siap. Cukup upload sekali untuk semua akun.</span></div>${groups.map(g => { const i = g[0], u = i.asset[0];
     return `<div class="raw" data-row="${i.row}"><div><b>${esc(i.stamp || 'Tanpa timestamp di sheet')}</b><p class="meta"><span>File <b style="font-size:14px">${esc(i.rawName)}</b></span><span${i.raw.length ? ' style="color:var(--ok);font-weight:600"' : ''}>${i.raw.length ? 'Raw cut siap' : 'Raw cut belum'}</span></p>
-    <details><summary>Dipakai ${g.length} judul</summary><ul>${g.map(x => `<li><b style="font-size:14px">${esc(x.account)}</b> (${esc(x.creator)}): ${esc(x.title)}</li>`).join('')}</ul></details></div>
+    <details><summary>Dipakai ${g.length} judul</summary><ul>${g.map(x => `<li><b style="font-size:14px">${esc(x.account)}</b> ${editor(x.creator)} ${esc(x.title)}</li>`).join('')}</ul></details></div>
     <div class="act">${u ? (fileId(u) ? link(dl(u), 'Download sumber', 'down') : link(atStamp(u, i.stamp), i.stamp ? 'Buka video' : 'Buka sumber')) : ''}${i.stamp ? btn('stamp', 'Salin waktu', 'copy') : ''}${fileBtns(i.raw, 'raw cut', true)}${btn('up-raw', i.raw.length ? 'Ganti raw cut' : 'Upload raw cut', 'up', !i.raw.length)}</div></div>`; }).join('')}</section>`;
 }
 
@@ -313,7 +319,7 @@ function card(i) {
   else if (v === 'edit') a = (st === 'vo' ? '' : fileBtns(i.needsVo ? i.vo : [], 'VO') + (S.ws === 'clip' ? (i.raw.length > 2 ? btn('detail', `Download ${i.raw.length} raw cut`, 'down') : fileBtns(i.raw, 'raw cut')) + i.asset.slice(0, 1).map(u => link(web(u), 'Buka sumber')).join('') : '')) + (st === 'vo' ? '' : btn('up-edit', i.edit.length ? 'Ganti editan' : 'Upload editan', 'up', st === 'edit'));
   else if (edOk(i)) a = (i.edit.length ? (i.edit.length > 3 ? btn('detail', `Download ${i.edit.length} ${files}`, 'down', st === 'post') : fileBtns(i.edit, files, st === 'post')) : '') + (st === 'post' ? btn('caption', 'Salin caption', 'copy') : '') + btn('rilis', st === 'done' ? 'Rilis WhatsApp' : 'Isi link dan rilis', '', st === 'done' && !i.edit.length);
   return `<article data-row="${i.row}"><div class="ttl">${logo(i.account)}<h3>${esc(i.title || 'Judul belum ditulis')}</h3></div>
-  <p class="meta"><span>File <b>${esc(i.fileName)}</b></span>${i.account ? `<span>${esc(i.account)}</span>` : ''}${i.carousel ? '<span>Carousel</span>' : ''}${i.stamp ? `<span>${esc(i.stamp)}</span>` : ''}${i.ready && !i.caption ? '<span class="err">Caption kosong</span>' : ''}</p>
+  <p class="meta">${editor(i.creator)}<span>File <b>${esc(i.fileName)}</b></span>${i.account ? `<span>${esc(i.account)}</span>` : ''}${i.carousel ? '<span>Carousel</span>' : ''}${i.stamp ? `<span>${esc(i.stamp)}</span>` : ''}${i.ready && !i.caption ? '<span class="err">Caption kosong</span>' : ''}</p>
   ${steps(i)}<div class="act">${a}${btn('detail', 'Detail')}</div></article>`;
 }
 
@@ -324,7 +330,7 @@ function detail(i) {
   S.open = i;
   const manual = (k, t) => `<details><summary class="hint">Sudah ada di Drive? Tempel linknya</summary><div class="act" style="margin-top:8px"><input id="url-${k}" type="url" placeholder="https://drive.google.com/…" aria-label="Link ${t}" style="flex:3 1 200px">${btn('set-' + k, 'Simpan link')}</div></details>`;
   const part = (t, urls, k, label, up) => `<section><h3>${t}</h3><div class="act">${fileBtns(urls, label)}${urls.filter(fileId).slice(0, 1).map(u => link(web(u), 'Lihat di Drive')).join('')}${btn('up-' + k, urls.length ? 'Ganti file' : up, 'up', !urls.length)}</div>${manual(k, label)}</section>`;
-  openDlg(i.title || 'Judul belum ditulis', `${steps(i)}<p class="meta"><span>Nama file <b>${esc(i.fileName)}</b></span><span>Editor <b>${esc(i.creator)}</b></span>${i.account ? `<span>${esc(i.account)}</span>` : ''}</p>
+  openDlg(i.title || 'Judul belum ditulis', `${steps(i)}<p class="meta"><span>Nama file <b>${esc(i.fileName)}</b></span><span>Editor ${editor(i.creator)}</span>${i.account ? `<span>${esc(i.account)}</span>` : ''}</p>
   ${i.asset.length ? `<section><h3>Sumber</h3><div class="act">${i.asset.map((u, n) => link(web(u), 'Buka sumber' + (i.asset.length > 1 ? ' ' + (n + 1) : ''))).join('')}</div></section>` : ''}
   <section><h3>Script</h3><p class="txt">${esc(i.script)}</p><div class="act">${btn('copy-script', 'Salin script', 'copy')}${link(cur().sheetUrl + '&range=A' + i.row, 'Buka di sheet')}</div></section>
   ${i.needsVo ? part('Voice over', i.vo, 'vo', 'VO', 'Upload VO') : ''}
