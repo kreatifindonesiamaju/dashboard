@@ -249,7 +249,7 @@ function render() {
     const order = ['script', 'vo', 'edit', 'post', 'done'], me = order.indexOf(S.view), rel = S.view === 'vo' ? rows.filter(i => i.needsVo) : rows, at = i => order.indexOf(stage(i));
     groups = [[{vo:'Siap direkam', edit:'Siap diedit', post:'Siap diupload'}[S.view], rel.filter(i => at(i) === me)], ['Menunggu tahap sebelumnya', rel.filter(i => at(i) < me)], ['Selesai', rel.filter(i => at(i) > me)]];
   }
-  $('list').innerHTML = old + checkPanel() + rawPanel() + (groups.filter(g => g[1].length).map(([t, l]) => (t ? `<h3 class="group">${t} (${l.length})</h3>` : '<div style="height:14px"></div>') + `<div class="cards">${l.map(card).join('')}</div>`).join('') || '<p class="empty">Tidak ada konten untuk filter ini.</p>');
+  $('list').innerHTML = old + checkPanel() + rawPanel() + rilisPanel() + (groups.filter(g => g[1].length).map(([t, l]) => (t ? `<h3 class="group">${t} (${l.length})</h3>` : '<div style="height:14px"></div>') + `<div class="cards">${l.map(card).join('')}</div>`).join('') || '<p class="empty">Tidak ada konten untuk filter ini.</p>');
 }
 
 function steps(i) {
@@ -273,6 +273,25 @@ function rawPanel() {
     return `<div class="raw" data-row="${i.row}"><div><b>${esc(i.stamp || 'Tanpa timestamp di sheet')}</b><p class="meta"><span>File <b style="font-size:14px">${esc(i.rawName)}</b></span><span${i.raw.length ? ' style="color:var(--ok);font-weight:600"' : ''}>${i.raw.length ? 'Raw cut siap' : 'Raw cut belum'}</span></p>
     <details><summary>Dipakai ${g.length} judul</summary><ul>${g.map(x => `<li><b style="font-size:14px">${esc(x.account)}</b> (${esc(x.creator)}): ${esc(x.title)}</li>`).join('')}</ul></details></div>
     <div class="act">${u ? (fileId(u) ? link(dl(u), 'Download sumber', 'down') : link(atStamp(u, i.stamp), i.stamp ? 'Buka video' : 'Buka sumber')) : ''}${i.stamp ? btn('stamp', 'Salin waktu', 'copy') : ''}${fileBtns(i.raw, 'raw cut', true)}${btn('up-raw', i.raw.length ? 'Ganti raw cut' : 'Upload raw cut', 'up', !i.raw.length)}</div></div>`; }).join('')}</section>`;
+}
+
+/* Rilis gabungan clipper: konten yang sama (sumber dan timestamp sama) di semua akun menjadi satu teks WhatsApp. */
+const sameRaw = i => cur().items.filter(x => x.rawKey === i.rawKey);
+const linkCount = g => g.reduce((n, x) => n + cur().platforms.filter(p => x.links[p]).length, 0);
+function rilisPanel() {
+  const day = cur().items.filter(i => key(i.date) === S.day && i.rawShared && i.ready), groups = [...new Set(day.map(i => i.rawKey))].map(k => day.filter(i => i.rawKey === k)).filter(g => g.length > 1);
+  if (S.ws !== 'clip' || S.view !== 'all' && S.view !== 'post' || !groups.length) return '';
+  return `<section class="raws"><div><h3>Rilis gabungan ${day[0].date.d} ${MON[day[0].date.m]}</h3><span class="hint">Konten yang sama di semua akun jadi satu rilis.</span></div>${groups.map(g => { const n = linkCount(g), all = g.length * cur().platforms.length;
+    return `<div class="raw" data-row="${g[0].row}"><div><b style="font-size:16px">${esc(g[0].title)}</b><p class="meta"><span>${esc(g.map(x => x.account).join(', '))}</span><span${n === all ? ' style="color:var(--ok);font-weight:600"' : ''}>${n}/${all} link</span></p></div><div class="act">${btn('gabung', 'Rilis gabungan', 'copy', n === all)}</div></div>`; }).join('')}</section>`;
+}
+const releaseAll = (g, src) => [src.title, plainCaption(src.caption), ...g.map(x => { const L = cur().platforms.filter(p => x.links[p]).map(p => PLAT[p] + '\n' + x.links[p]); return L.length ? `*${x.account}*\n` + L.join('\n') : ''; })].filter(Boolean).join('\n\n');
+function gabung(i) {
+  const g = sameRaw(i), src = g.find(x => x.account === store.get('rilisAkun')) || g[0], t = releaseAll(g, src);
+  const miss = g.flatMap(x => cur().platforms.filter(p => !x.links[p]).map(p => PLAT[p] + ' ' + x.account));
+  S.open = i;
+  openDlg('Rilis gabungan', `<section><label>Judul dan caption dari akun<select id="g-src">${g.map(x => `<option value="${x.row}"${x === src ? ' selected' : ''}>${esc(x.account)}: ${esc(x.title)}</option>`).join('')}</select></label></section>
+  <section><h3>Hasil rilis</h3><p class="txt" id="gprev" style="max-height:none">${esc(t)}</p><p class="hint">${miss.length ? 'Belum ada link ' + esc(miss.join(', ')) + '. Isi lewat kartu akunnya, lalu buka rilis ini lagi.' : 'Semua link lengkap. Nama akun akan tampil tebal di WhatsApp.'}</p>
+  <div class="act">${btn('copy-gab', 'Salin rilis', 'copy', true)}<a class="btn" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(t))}">Buka WhatsApp</a></div></section>`);
 }
 
 /* Setelah semua diupload, satu klik memanggil Claude untuk mencari link postingan dan mengisinya ke sheet. */
@@ -312,7 +331,7 @@ function detail(i) {
 }
 
 /* Caption rilis tanpa baris hashtag, sama seperti contoh rilis WhatsApp tim. */
-const plainCaption = c => String(c).split('\n').filter(l => !/^\s*(#[^\s#]+\s*)+$/.test(l)).join('\n').trim();
+const plainCaption = c => String(c).split('\n').filter(l => !/^\s*#\S/.test(l)).join('\n').trim();
 const release = (i, L) => [i.title, plainCaption(i.caption), ...cur().platforms.filter(p => L[p]).map(p => PLAT[p] + '\n' + L[p])].filter(Boolean).join('\n\n');
 const readLinks = () => Object.fromEntries(cur().platforms.map(p => [p, $('l-' + p).value.trim()]));
 
@@ -446,6 +465,7 @@ $('gear').addEventListener('click', settings);
 $('dlgX').addEventListener('click', () => $('dlg').close());
 $('dlg').addEventListener('click', e => { if (e.target === $('dlg')) $('dlg').close(); });
 $('file').addEventListener('change', () => { const f = [...$('file').files]; if (f.length && pending) upload(f, pending); pending = null; });
+document.addEventListener('change', e => { if (e.target.id !== 'g-src') return; const x = cur().items.find(x => x.row === Number(e.target.value)); store.set('rilisAkun', x.account); gabung(S.open); $('g-src').focus(); });
 document.addEventListener('input', e => {
   if (e.target.id === 'bulk') {
     let n = 0;
@@ -458,6 +478,8 @@ document.addEventListener('click', async e => {
   const a = b.dataset.act, row = b.closest('[data-row]')?.dataset.row, i = row ? cur().items.find(x => x.row === Number(row)) : S.open;
   if (a === 'detail' || a === 'script') detail(i);
   else if (a === 'rilis') rilis(i);
+  else if (a === 'gabung') gabung(i);
+  else if (a === 'copy-gab') copy($('gprev').textContent, 'Rilis tersalin. Tinggal tempel di WhatsApp.');
   else if (a === 'caption') i.caption ? copy(i.caption, 'Caption tersalin.') : say('Caption belum diisi di sheet.');
   else if (a === 'check') {
     b.disabled = true;
