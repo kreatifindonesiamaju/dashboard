@@ -84,7 +84,10 @@ article h3{font-size:17px;line-height:1.35;font-weight:600;display:-webkit-box;-
 .empty{padding:44px 16px;text-align:center;color:var(--mute);background:var(--soft);border-radius:12px;margin-top:16px}
 dialog{border:0;border-radius:14px;padding:0;width:min(680px,calc(100% - 20px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#000a}
-.pv{display:block;width:100%;height:min(66vh,640px);border:0;border-radius:12px;background:#0f1216}
+.pvb{height:min(72vh,640px);border-radius:12px;overflow:hidden;background:#0f1216}
+.pv{display:block;width:100%;height:100%;border:0}
+/* Di HP pemutar Drive dirender 2x lalu dikecilkan, supaya tombolnya tidak menutupi video. */
+@media(max-width:600px){.pv{width:200%;height:200%;transform:scale(.5);transform-origin:0 0}}
 .pvn{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px;font-weight:600}
 .dh{position:sticky;top:0;background:var(--bg);display:flex;gap:12px;align-items:flex-start;padding:15px 16px;border-bottom:1px solid var(--line);z-index:1}
 .dh h2{flex:1;font-size:19px;line-height:1.25}
@@ -331,7 +334,7 @@ const pvBtn = (i, pri) => canPreview(i) ? btn('preview', 'Preview', 'eye', pri) 
 function previewEdit(i, n = 0) {
   const all = i.edit.filter(fileId), u = all[n];
   S.open = i; S.pv = n;
-  openDlg(i.title || 'Judul belum ditulis', `<section><iframe class="pv" src="https://drive.google.com/file/d/${fileId(u)}/preview" title="Preview ${esc(i.fileName)}" allow="autoplay; fullscreen" allowfullscreen></iframe>
+  openDlg(i.title || 'Judul belum ditulis', `<section><div class="pvb"><iframe class="pv" src="https://drive.google.com/file/d/${fileId(u)}/preview" title="Preview ${esc(i.fileName)}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>
   ${all.length > 1 ? `<div class="pvn"><button data-act="pv-prev"${n ? '' : ' disabled'}>Sebelumnya</button><span>${n + 1} dari ${all.length}</span><button data-act="pv-next"${n < all.length - 1 ? '' : ' disabled'}>Berikutnya</button></div>` : ''}
   ${i.carousel ? '' : '<p class="hint" style="margin-top:10px">Video yang baru diupload kadang perlu beberapa menit diproses Drive sebelum bisa diputar.</p>'}
   <div class="act">${fileBtns([u], i.carousel ? 'gambar' : 'video', true)}${link(web(u), 'Buka di Drive')}${btn('up-edit', 'Ganti editan', 'up')}</div></section>
