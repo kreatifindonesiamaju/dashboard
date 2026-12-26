@@ -312,8 +312,8 @@ function gabung(i) {
 function checkPanel() {
   const left = cur().items.filter(i => key(i.date) === S.day && i.ready && !i.uploaded).length, at = cur().checkAt || 0, busy = Date.now() - at < 6e5;
   if (S.view !== 'all' && S.view !== 'post' || !left || S.day > todayKey()) return '';
-  const jam = new Date(at).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
-  return `<section class="check"><div><b>${busy ? 'Claude sedang mengecek sosmed' : 'Sudah diupload semua?'}</b><p class="hint">${busy ? `Dipanggil jam ${esc(jam)}. Link yang ketemu akan muncul di sini dan di sheet.` : `Claude akan mencari link ${left} konten yang belum lengkap, lalu mengisinya ke sheet.`}</p></div><button data-act="check" class="pri"${busy ? ' disabled' : ''}>${icon(busy ? 'wait' : 'reload')}${busy ? 'Sedang dicek' : 'Cek sosmed'}</button></section>`;
+  const nama = S.ws === 'bsr' ? 'BSR' : 'clipper', jam = new Date(at).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
+  return `<section class="check"><div><b>${busy ? `Claude sedang mengecek sosmed ${nama}` : `Konten ${nama} sudah diupload semua?`}</b><p class="hint">${busy ? `Dipanggil jam ${esc(jam)}. Link yang ketemu akan muncul di sini dan di sheet.` : `Claude akan mencari link ${left} konten ${nama} yang belum lengkap, lalu mengisinya ke sheet.`}</p></div><button data-act="check" class="pri"${busy ? ' disabled' : ''}>${icon(busy ? 'wait' : 'reload')}${busy ? 'Sedang dicek' : 'Cek sosmed ' + nama}</button></section>`;
 }
 
 function card(i) {
@@ -512,7 +512,7 @@ document.addEventListener('click', async e => {
   else if (a === 'caption') i.caption ? copy(i.caption, 'Caption tersalin.') : say('Caption belum diisi di sheet.');
   else if (a === 'check') {
     b.disabled = true;
-    try { const out = await call('checkSocial'); Object.values(S.data).forEach(d => d.checkAt = out.at); render(); say(out.waiting ? 'Claude sudah dipanggil barusan.' : 'Claude dipanggil. Link akan terisi beberapa menit lagi.'); } catch (x) { say(x.message, 9000); b.disabled = false; }
+    try { const d = cur(), out = await call('checkSocial', {ws: S.ws}); d.checkAt = out.at; render(); say(out.waiting ? 'Claude sudah dipanggil barusan.' : 'Claude dipanggil. Link akan terisi beberapa menit lagi.'); } catch (x) { say(x.message, 9000); b.disabled = false; }
   }
   else if (a === 'stamp') copy(i.stamp, 'Timestamp tersalin.');
   else if (a === 'copy-script') copy(i.script, 'Script tersalin.');
