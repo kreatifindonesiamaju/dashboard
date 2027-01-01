@@ -132,6 +132,7 @@ progress{width:100%;height:8px;display:block;margin-top:8px;accent-color:#a9dcff
   <div class="in">
     <div class="accs" id="account" role="group" aria-label="Akun clipper"></div>
     <div class="bar"><h2 id="dayT">Memuat sheet…</h2>
+      <div class="seg" id="year" role="group" aria-label="Tahun content plan"></div>
       <select id="month" aria-label="Bulan"></select>
       <select id="creator" aria-label="Editor"></select>
       <a class="btn" id="sheet" target="_blank" rel="noopener">Buka sheet</a>
@@ -180,7 +181,7 @@ const MON = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus',
 const VIEWS = {all:'Semua', vo:'Voice over', edit:'Editor', post:'Uploader'};
 const CHUNK = 8 * 1024 * 1024;
 const store = {get(k){try{return localStorage.getItem('bsr_'+k)}catch{return null}}, set(k,v){try{localStorage.setItem('bsr_'+k,v)}catch{}}};
-const S = {ws: store.get('ws') === 'clip' ? 'clip' : 'bsr', view: VIEWS[store.get('view')] ? store.get('view') : 'all', creator: store.get('creator') || '', account: store.get('account') || '', day: null, data: {}, pin: store.get('pin') || '', open: null, uploads: 0};
+const S = {ws: store.get('ws') === 'clip' ? 'clip' : 'bsr', view: VIEWS[store.get('view')] ? store.get('view') : 'all', creator: store.get('creator') || '', account: store.get('account') || '', day: null, year: new Date().getFullYear(), data: {}, pin: store.get('pin') || '', open: null, uploads: 0};
 
 /* Panggilan ke server Apps Script. Di dalam Google lewat google.script.run, di luar Google lewat fetch tanpa cookie supaya akun Google di browser tidak berpengaruh. BSR_MOCK hanya dipakai versi contoh. */
 const API = 'https://script.google.com/macros/s/AKfycbw-TjYCT1dh5TWCiP2vwOBsaql7BnSakBlRDjxatC0_CcpsDaioR63mu4QteI2AYo3mdw/exec';
@@ -198,7 +199,8 @@ const call = (action, data) => window.BSR_MOCK ? window.BSR_MOCK(action, data) :
 const say = (text, ms = 4500) => { const d = document.createElement('div'); d.textContent = text; $('dock').append(d); if (ms) setTimeout(() => d.remove(), ms); return d; };
 const key = d => d.y * 10000 + d.m * 100 + d.d;
 const todayKey = () => { const n = new Date(); return key({y:n.getFullYear(), m:n.getMonth(), d:n.getDate()}); };
-const cur = () => S.data[S.ws];
+const book = () => S.ws + S.year, cur = () => S.data[book()];
+const YEARS = Array.from({length: Math.max(2027, S.year) - 2025}, (_, n) => 2026 + n);
 const fileId = u => (String(u).match(/(?:\/file\/d\/|[?&]id=)([\w-]{20,})/) || [])[1];
 const web = u => /^https?:\/\//i.test(u) ? u : '#';
 const dl = u => fileId(u) ? `https://drive.usercontent.google.com/download?id=${fileId(u)}&export=download&confirm=t` : web(u);
@@ -222,6 +224,7 @@ const visible = () => cur().items.filter(i => key(i.date) === S.day && (S.ws !==
 function render() {
   document.querySelectorAll('#ws button').forEach(b => b.setAttribute('aria-pressed', b.dataset.ws === S.ws));
   $('mark').innerHTML = logo(S.ws === 'bsr' ? 'bsr' : S.account || 'bsr', 'big'); $('name').textContent = S.ws === 'bsr' ? 'Biro Suara Rakyat' : S.account || 'Clipper';
+  $('year').innerHTML = YEARS.map(y => `<button data-year="${y}" aria-pressed="${y === S.year}">${y}</button>`).join('');
   const D = cur();
   if (!D) { $('days').innerHTML = $('tabs').innerHTML = $('list').innerHTML = ''; $('dayT').textContent = 'Memuat sheet…'; ['month','account','creator','sheet'].forEach(x => $(x).hidden = true); return; }
   ['month','creator','sheet'].forEach(x => $(x).hidden = false);
@@ -249,14 +252,14 @@ function render() {
   if (!keys.length) { $('dayT').textContent = 'Belum ada jadwal'; $('list').innerHTML = '<p class="empty">Isi kolom DEADLINE UPLOAD di sheet supaya konten muncul di sini.</p>'; return; }
   const d = D.items.find(i => key(i.date) === S.day).date;
   $('dayT').textContent = `${DAYL[new Date(d.y, d.m, d.d).getDay()]}, ${d.d} ${MON[d.m]} ${d.y}`;
-  const old = d.y < new Date().getFullYear() ? `<p class="note">Sheet ini berisi jadwal ${d.y}. Ganti ke sheet tahun ini lewat tombol pengaturan di kanan atas.</p>` : '';
+  const past = S.year < new Date().getFullYear(), old = past ? `<p class="note">Kamu sedang melihat content plan ${S.year}.</p>` : '';
   let groups;
   if (S.view === 'all') groups = [['', rows]];
   else {
     const order = ['script', 'vo', 'edit', 'post', 'done'], me = order.indexOf(S.view), rel = S.view === 'vo' ? rows.filter(i => i.needsVo) : rows, at = i => order.indexOf(stage(i));
     groups = [[{vo:'Siap direkam', edit:'Siap diedit', post:'Siap diupload'}[S.view], rel.filter(i => at(i) === me)], ['Menunggu tahap sebelumnya', rel.filter(i => at(i) < me)], ['Selesai', rel.filter(i => at(i) > me)]];
   }
-  $('list').innerHTML = old + checkPanel() + rawPanel() + rilisPanel() + (groups.filter(g => g[1].length).map(([t, l]) => (t ? `<h3 class="group">${t} (${l.length})</h3>` : '<div style="height:14px"></div>') + `<div class="cards">${l.map(card).join('')}</div>`).join('') || '<p class="empty">Tidak ada konten untuk filter ini.</p>');
+  $('list').innerHTML = old + (past ? '' : checkPanel()) + rawPanel() + rilisPanel() + (groups.filter(g => g[1].length).map(([t, l]) => (t ? `<h3 class="group">${t} (${l.length})</h3>` : '<div style="height:14px"></div>') + `<div class="cards">${l.map(card).join('')}</div>`).join('') || '<p class="empty">Tidak ada konten untuk filter ini.</p>');
 }
 
 function steps(i) {
@@ -376,7 +379,7 @@ function preview() {
   $('miss').innerHTML = miss.length ? `Belum ada link ${esc(miss.join(', '))}. Status tetap belum upload sampai semua terisi. ${S.open.uploaded ? '' : '<label style="display:flex;align-items:center;gap:8px;min-height:44px;color:var(--ink)"><input type="checkbox" id="force" style="width:20px;min-height:20px">Tandai terupload walau belum lengkap</label>'}` : 'Semua link lengkap. Status di sheet menjadi Uploaded saat disimpan.';
 }
 
-const ref = i => ({ws: S.ws, tabId: cur().tabId, row: i.row, sig: i.sig, title: i.title, creator: i.creator, account: i.account});
+const ref = i => ({ws: S.ws, year: S.year, tabId: cur().tabId, row: i.row, sig: i.sig, title: i.title, creator: i.creator, account: i.account});
 
 async function saveRilis(b) {
   const i = S.open, L = readLinks(), force = !!$('force')?.checked, text = release(i, L), r = ref(i);
@@ -448,11 +451,11 @@ async function upload(files, {i, kind, r}) {
 /* ---------- Data, masuk, pengaturan ---------- */
 let seq = 0;
 async function load(tabId, quiet) {
-  const ws = S.ws, n = ++seq; if (!quiet) { $('reload').disabled = true; }
+  const ws = S.ws, year = S.year, k = book(), n = ++seq; if (!quiet) { $('reload').disabled = true; }
   try {
-    const d = await call('load', {ws, tabId: tabId ?? S.data[ws]?.tabId});
+    const d = await call('load', {ws, year, tabId: tabId ?? S.data[k]?.tabId});
     if (n !== seq || (quiet && (S.uploads || $('dlg').open))) return;
-    S.data[ws] = d; render();
+    S.data[k] = d; render();
   } catch (e) {
     if (/PIN/.test(e.message)) return gate(e.message);
     if (!quiet) { say(e.message, 9000); if (!cur()) { $('dayT').textContent = 'Sheet gagal dimuat'; $('list').innerHTML = `<p class="empty">${esc(e.message)}</p>`; } }
@@ -472,8 +475,8 @@ async function start() {
 async function settings() {
   openDlg('Pengaturan', '<p>Memuat…</p>');
   try {
-    const s = await call('getSettings');
-    $('dlgB').innerHTML = `<section>${[['bsr','Link sheet BSR'],['clip','Link sheet clipper'],['folder','Link folder Drive']].map(([k, t]) => `<label>${t}<input id="s-${k}" type="url" value="${esc(s[k])}"></label>`).join('')}<label>PIN baru (kosongkan kalau tidak diganti)<input id="s-pin" type="password" autocomplete="new-password"></label><label>Token Claude untuk tombol Cek sosmed ${s.hasToken ? '(sudah terisi, kosongkan kalau tidak diganti)' : '(belum diisi)'}<input id="s-token" type="password" autocomplete="off"></label></section><div class="act">${btn('save-set', 'Simpan pengaturan', '', true)}</div>`;
+    const s = await call('getSettings', {year: S.year});
+    $('dlgB').innerHTML = `<section>${[['bsr','Link sheet BSR ' + S.year],['clip','Link sheet clipper ' + S.year],['folder','Link folder Drive']].map(([k, t]) => `<label>${t}<input id="s-${k}" type="url" value="${esc(s[k])}"></label>`).join('')}<label>PIN baru (kosongkan kalau tidak diganti)<input id="s-pin" type="password" autocomplete="new-password"></label><label>Token Claude untuk tombol Cek sosmed ${s.hasToken ? '(sudah terisi, kosongkan kalau tidak diganti)' : '(belum diisi)'}<input id="s-token" type="password" autocomplete="off"></label></section><div class="act">${btn('save-set', 'Simpan pengaturan', '', true)}</div>`;
   } catch (e) { $('dlgB').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
@@ -483,6 +486,7 @@ $('gate').addEventListener('submit', async e => {
   try { if (creating) await call('createPin', {newPin: S.pin}); store.set('pin', S.pin); $('pin').value = ''; start(); } catch (x) { $('gateE').textContent = x.message; }
 });
 $('ws').addEventListener('click', e => { const w = e.target.dataset.ws; if (!w || w === S.ws) return; S.ws = w; store.set('ws', w); $('days').innerHTML = ''; render(); load(); });
+$('year').addEventListener('click', e => { const y = Number(e.target.dataset.year); if (!y || y === S.year) return; S.year = y; S.day = null; $('days').innerHTML = ''; render(); load(); });
 $('days').addEventListener('click', e => { const b = e.target.closest('[data-day]'); if (b) { S.day = Number(b.dataset.day); render(); } });
 $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-view]'); if (b) { S.view = b.dataset.view; store.set('view', S.view); render(); } });
 $('creator').addEventListener('change', e => { S.creator = e.target.value; store.set('creator', S.creator); render(); });
@@ -524,7 +528,7 @@ document.addEventListener('click', async e => {
     try { const out = await call('setLink', {...ref(i), kind: k, url: $('url-' + k).value}); setUrls(i, k, out.urls); say('Link tersimpan di sheet.'); render(); detail(i); } catch (x) { say(x.message, 9000); b.disabled = false; }
   } else if (a === 'save-set') {
     const pin = $('s-pin').value.trim(); b.disabled = true;
-    try { await call('saveSettings', {bsr: $('s-bsr').value, clip: $('s-clip').value, folder: $('s-folder').value, newPin: pin, newToken: $('s-token').value.trim()}); if (pin) { S.pin = pin; store.set('pin', pin); } S.data = {}; S.day = null; $('dlg').close(); render(); load(); say('Pengaturan tersimpan.'); } catch (x) { say(x.message, 9000); b.disabled = false; }
+    try { await call('saveSettings', {year: S.year, bsr: $('s-bsr').value, clip: $('s-clip').value, folder: $('s-folder').value, newPin: pin, newToken: $('s-token').value.trim()}); if (pin) { S.pin = pin; store.set('pin', pin); } S.data = {}; S.day = null; $('dlg').close(); render(); load(); say('Pengaturan tersimpan.'); } catch (x) { say(x.message, 9000); b.disabled = false; }
   }
 });
 addEventListener('beforeunload', e => { if (S.uploads) e.preventDefault(); });
