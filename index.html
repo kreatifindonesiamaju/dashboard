@@ -453,11 +453,12 @@ function airOpen(i, to = S.air) {
   <section><h3>Tayang di</h3><p><b>${PLAT[to]}</b> ${esc(HANDLE[to])}</p>${others ? `<p class="note" style="margin:0">${esc(others)} sudah di-ACC dan belum tayang. Caption dan jam di sini berlaku untuk semuanya.</p>` : ''}${to === 'youtube' || pend.includes('youtube') ? `<p>Judul Shorts: <b>${esc(ytTitle(i.title))}</b></p>` : ''}</section>
   <section><h3>Waktu tayang</h3><div class="seg" id="airWhen" role="group" aria-label="Waktu tayang"><button data-when="now" aria-pressed="${!later}">Tayang sekarang</button><button data-when="later" aria-pressed="${later}">Pilih jam</button></div>
   <label id="airAtL"${later ? '' : ' hidden'}>Tanggal dan jam (WIB)<input type="datetime-local" id="airAt" value="${wibInput(later ? when(t) : Math.ceil((Date.now() + 6e5) / 18e5) * 18e5)}"></label></section>
-  <section><label>PIN ACC kamu<input id="airPin" type="password" autocomplete="off"></label>
+  <section><h3>Yang menyetujui</h3><div class="seg" id="airWho" role="group" aria-label="Yang menyetujui">${Object.entries(PENYETUJU).map(([k, n]) => `<button data-who="${k}" aria-pressed="${k === store.get('acc')}">${n}</button>`).join('')}</div><label>PIN tim<input id="airPin" type="password" autocomplete="off"></label>
   <p class="err" id="airE" role="alert"></p><div class="act">${btn('air-acc', on ? 'Simpan ACC baru' : 'ACC dan upload', 'up', true)}${pend.length ? btn('air-batal', pend.length > 1 ? 'Batalkan semua ACC' : 'Batalkan ACC ' + PLAT[pend[0]], 'x') : ''}</div><p class="hint">Kalau video, caption, atau cover berubah setelah ini, ACC batal sendiri.</p></section>
-  <section><details><summary>Minta revisi ke editor</summary><div style="display:grid;gap:9px;margin-top:8px"><label>Catatan revisi<textarea id="airNote"></textarea></label><div class="act">${btn('air-revisi', 'Kirim catatan revisi')}</div><p class="hint">PIN ACC di atas perlu diisi juga.</p></div></details></section>`);
+  <section><details><summary>Minta revisi ke editor</summary><div style="display:grid;gap:9px;margin-top:8px"><label>Catatan revisi<textarea id="airNote"></textarea></label><div class="act">${btn('air-revisi', 'Kirim catatan revisi')}</div><p class="hint">Nama dan PIN tim di atas perlu diisi juga.</p></div></details></section>`);
   airCheck();
 }
+const PENYETUJU = {cikini: 'CIKINI40', fasha: 'Fasha'};
 const airPick = () => [...new Set([...pendingOf(S.open), S.air])];
 function airCheck() {
   const n = [...$('airCap').value.trim()].length, over = airPick().filter(p => n > LIMIT[p]);
@@ -467,11 +468,11 @@ function airCheck() {
 }
 async function airAct(a, b) {
   const i = S.open, pin = $('airPin').value.trim(), later = !$('airAtL').hidden, at = $('airAt').value, cap = $('airCap').value.trim(), note = $('airNote').value.trim();
-  const who = !pin ? 'Isi PIN ACC.' : '';
+  const oleh = $('airWho').querySelector('[aria-pressed=true]')?.dataset.who, who = !oleh ? 'Pilih siapa yang menyetujui.' : !pin ? 'Isi PIN tim.' : '';
   const bad = a === 'air-acc' ? (!cap ? 'Caption masih kosong.' : airCheck() || (later && !(Date.parse(at + ':00+07:00') > Date.now()) ? 'Jam tayang harus setelah sekarang.' : who)) : a === 'air-revisi' ? (!note ? 'Tulis catatan revisinya.' : who) : '';
   const err = m => { $('airE').textContent = m; if (m) $('airE').scrollIntoView({block: 'center'}); };
   err(bad); if (bad) return;
-  const base = {...ref(i), code: i.tayang.code, accPin: pin}; b.disabled = true;
+  const base = {...ref(i), code: i.tayang.code, accPin: pin, oleh}; b.disabled = true;
   try {
     const out = await (a === 'air-acc' ? call('accTayang', {...base, caption: cap, platform: airPick(), jadwal: later ? at.replace('T', ' ') : ''}) : a === 'air-revisi' ? call('revisiTayang', {...base, catatan: note}) : call('batalTayang', ref(i)));
     Object.assign(i, out.item); $('dlg').close(); render();
@@ -479,6 +480,8 @@ async function airAct(a, b) {
   } catch (e) { b.disabled = false; err(e.message); }
 }
 document.addEventListener('click', e => {
+  const o = e.target.closest('[data-who]');
+  if (o) { $('airWho').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === o)); store.set('acc', o.dataset.who); }
   const w = e.target.closest('[data-when]');
   if (w) { $('airWhen').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === w)); $('airAtL').hidden = w.dataset.when === 'now'; }
 });
@@ -620,7 +623,7 @@ async function settings() {
   openDlg('Pengaturan', '<p>Memuat…</p>');
   try {
     const s = await call('getSettings', {year: S.year});
-    $('dlgB').innerHTML = `<section>${[['bsr','Link sheet BSR ' + S.year],['clip','Link sheet clipper ' + S.year],['folder','Link folder Drive']].map(([k, t]) => `<label>${t}<input id="s-${k}" type="url" value="${esc(s[k])}"></label>`).join('')}<label>PIN baru (kosongkan kalau tidak diganti)<input id="s-pin" type="password" autocomplete="new-password"></label>${s.acc.map(x => `${x.ada ? `<label>PIN ACC ${esc(x.nama)} sekarang (isi kalau mau mengganti)<input id="s-old-${x.key}" type="password" autocomplete="off"></label>` : ''}<label>PIN ACC ${esc(x.nama)} ${x.ada ? 'baru (kosongkan kalau tidak diganti)' : '(belum dibuat, minimal 6 karakter)'}<input id="s-acc-${x.key}" data-acc-pin="${x.key}" type="password" autocomplete="off"></label>`).join('')}<label>Token Claude untuk tombol Cek sosmed ${s.hasToken ? '(sudah terisi, kosongkan kalau tidak diganti)' : '(belum diisi)'}<input id="s-token" type="password" autocomplete="off"></label></section><div class="act">${btn('save-set', 'Simpan pengaturan', '', true)}</div>`;
+    $('dlgB').innerHTML = `<section>${[['bsr','Link sheet BSR ' + S.year],['clip','Link sheet clipper ' + S.year],['folder','Link folder Drive']].map(([k, t]) => `<label>${t}<input id="s-${k}" type="url" value="${esc(s[k])}"></label>`).join('')}<label>PIN baru (kosongkan kalau tidak diganti)<input id="s-pin" type="password" autocomplete="new-password"></label><label>Token Claude untuk tombol Cek sosmed ${s.hasToken ? '(sudah terisi, kosongkan kalau tidak diganti)' : '(belum diisi)'}<input id="s-token" type="password" autocomplete="off"></label></section><div class="act">${btn('save-set', 'Simpan pengaturan', '', true)}</div>`;
   } catch (e) { $('dlgB').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
@@ -679,7 +682,7 @@ document.addEventListener('click', async e => {
     try { const out = await call('setLink', {...ref(i), kind: k, url: $('url-' + k).value}); setUrls(i, k, out.urls); say('Link tersimpan di sheet.'); render(); detail(i); } catch (x) { say(x.message, 9000); b.disabled = false; }
   } else if (a === 'save-set') {
     const pin = $('s-pin').value.trim(); b.disabled = true;
-    try { await call('saveSettings', {year: S.year, bsr: $('s-bsr').value, clip: $('s-clip').value, folder: $('s-folder').value, newPin: pin, acc: Object.fromEntries([...document.querySelectorAll('[data-acc-pin]')].map(x => [x.dataset.accPin, {baru: x.value.trim(), lama: $('s-old-' + x.dataset.accPin)?.value.trim()}])), newToken: $('s-token').value.trim()}); if (pin) { S.pin = pin; store.set('pin', pin); } S.data = {}; S.day = null; $('dlg').close(); render(); load(); say('Pengaturan tersimpan.'); } catch (x) { say(x.message, 9000); b.disabled = false; }
+    try { await call('saveSettings', {year: S.year, bsr: $('s-bsr').value, clip: $('s-clip').value, folder: $('s-folder').value, newPin: pin, newToken: $('s-token').value.trim()}); if (pin) { S.pin = pin; store.set('pin', pin); } S.data = {}; S.day = null; $('dlg').close(); render(); load(); say('Pengaturan tersimpan.'); } catch (x) { say(x.message, 9000); b.disabled = false; }
   }
 });
 addEventListener('beforeunload', e => { if (S.uploads) e.preventDefault(); });
