@@ -440,7 +440,7 @@ function airInfo(i) {
   const t = i.tayang, late = t.status === 'terjadwal' && Date.now() - when(t) > 36e5, [name, c] = late ? ['Jadwal terlewat', 'b'] : AIRED[t.status] || [t.status, 'b'];
   const live = cur().platforms.filter(p => i.links[p]).map(p => PLAT[p]), plan = t.platform.filter(p => !i.links[p]).map(p => PLAT[p]), acc = t.status === 'siap tayang' || t.status === 'terjadwal';
   return `<div class="tv"><p class="meta"><span class="pill ${c}">${esc(name)}</span>${t.status === 'terjadwal' ? `<b>${esc(wib(when(t)))}</b>` : ''}${acc ? `<span>oleh ${esc(t.oleh)}</span>` : ''}</p>
-  ${acc ? `<p>Ke ${esc(plan.join(', '))}</p>` : ''}${live.length ? `<p style="color:var(--ok)">Sudah tayang di ${esc(live.join(', '))}</p>` : ''}${t.status === 'revisi' ? `<p><b>Revisi dari</b> ${esc(t.catatan)}</p>` : ''}${t.pesan ? `<p class="err">${esc(t.pesan)}</p>` : ''}${late ? '<p class="err">Lewat lebih dari 60 menit, jadi perlu diupload ulang dari tombolnya.</p>' : t.status === 'siap tayang' ? '<p class="hint">Tulis "posting BSR" di chat project supaya Claude mulai mengupload.</p>' : ''}</div>`;
+  ${acc ? `<p>Ke ${esc(plan.join(', '))}</p>` : ''}${live.length ? `<p style="color:var(--ok)">Sudah tayang di ${esc(live.join(', '))}</p>` : ''}${t.status === 'revisi' ? `<p><b>Revisi dari</b> ${esc(t.catatan)}</p>` : ''}${t.pesan ? `<p class="err">${esc(t.pesan)}</p>` : ''}${late ? '<p class="err">Lewat lebih dari 60 menit, jadi perlu diupload ulang dari tombolnya.</p>' : t.status === 'siap tayang' ? '<p class="hint">Kalau 10 menit belum mulai, tulis "posting BSR" di chat project.</p>' : ''}</div>`;
 }
 const airBtn = i => !canAcc(i) ? '' : pendingOf(i).length ? btn('air-open', 'Ubah atau batalkan upload') : btn('air-open', 'Upload ke sosmed', 'up', true);
 
@@ -478,7 +478,7 @@ async function airAct(a, b) {
   try {
     const out = await (a === 'air-acc' ? call('accTayang', {...base, caption: cap, platform: airPick(), jadwal: later ? at.replace('T', ' ') : ''}) : a === 'air-revisi' ? call('revisiTayang', {...base, catatan: note}) : call('batalTayang', ref(i)));
     Object.assign(i, out.item); $('dlg').close(); render();
-    say(a === 'air-acc' ? (later ? 'Tersimpan. Tulis "posting BSR" di chat project supaya jadwalnya dipasang.' : 'Tersimpan. Tulis "posting BSR" di chat project supaya Claude mulai.') : a === 'air-revisi' ? 'Catatan revisi terkirim.' : 'Upload dibatalkan.', 8000);
+    say(a === 'air-acc' ? (out.dipanggil ? (later ? 'Jadwal tersimpan dan Claude sudah dipanggil.' : 'Claude sudah dipanggil. Upload mulai beberapa menit lagi.') : 'Tersimpan, tapi Claude belum terpanggil. Tulis "posting BSR" di chat project.') : a === 'air-revisi' ? 'Catatan revisi terkirim.' : 'Upload dibatalkan.', 8000);
   } catch (e) { b.disabled = false; err(e.message); }
 }
 document.addEventListener('click', e => {
