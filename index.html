@@ -104,6 +104,20 @@ label input{width:100%;font-weight:400}
 .dock{position:fixed;inset:auto 10px 10px;z-index:20;display:grid;gap:8px;max-width:440px;margin-left:auto}
 .dock>div{background:var(--ink);color:var(--bg);border-radius:10px;padding:12px 14px;font-weight:600;font-size:15px;overflow-wrap:anywhere;box-shadow:0 4px 18px #0005}
 progress{width:100%;height:8px;display:block;margin-top:8px;accent-color:#a9dcff}
+/* ---------- ACC tayang ---------- */
+.pill{padding:3px 12px;border-radius:99px;font-weight:600;font-size:14px;border:1px solid var(--line);color:var(--ink)}
+.pill.y{background:var(--okbg);color:var(--ok);border-color:var(--sky)}
+.pill.b{color:var(--bad);border-color:currentColor}
+.tv{display:grid;gap:4px;font-size:15px}
+.tv p{overflow-wrap:anywhere}
+.pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px}
+.ck{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;font-weight:600;cursor:pointer}
+.ck:has(:checked){background:var(--skyl);border-color:var(--sky)}
+.ck:has(:disabled){background:var(--soft);color:var(--mute);cursor:default}
+.ck input{width:20px;height:20px;min-height:0;flex:none;margin:0;accent-color:var(--redink)}
+.ck span{display:grid;line-height:1.3}
+.ck small{font-weight:400;font-size:14px;color:var(--mute)}
+#apWhen{width:fit-content}
 #gate{max-width:400px;margin:12vh auto;padding:26px;background:#fff;border:1px solid var(--line);border-radius:18px;width:calc(100% - 32px);display:grid;gap:14px}
 #gate h2{font-size:32px;line-height:1.05;font-weight:600}
 @media(prefers-reduced-motion:no-preference){.days{scroll-behavior:smooth}}
@@ -326,10 +340,10 @@ function card(i) {
   if (st === 'script') a = link(cur().sheetUrl + '&range=A' + i.row, 'Tulis di sheet', '', true);
   else if (v === 'vo') a = btn('script', 'Baca script') + btn('up-vo', i.vo.length ? 'Ganti VO' : 'Upload VO', 'up', st === 'vo');
   else if (v === 'edit') a = (st === 'vo' ? '' : fileBtns(i.needsVo ? i.vo : [], 'VO') + (S.ws === 'clip' ? (i.raw.length > 2 ? btn('detail', `Download ${i.raw.length} raw cut`, 'down') : fileBtns(i.raw, 'raw cut')) + i.asset.slice(0, 1).map(u => link(web(u), 'Buka sumber')).join('') : '')) + (st === 'vo' ? '' : btn('up-edit', i.edit.length ? 'Ganti editan' : 'Upload editan', 'up', st === 'edit'));
-  else if (edOk(i)) a = (i.edit.length ? (i.edit.length > 3 ? btn('detail', `Download ${i.edit.length} ${files}`, 'down', st === 'post') : fileBtns(i.edit, files, st === 'post')) : '') + (st === 'post' ? btn('caption', 'Salin caption', 'copy') : '') + btn('rilis', st === 'done' ? 'Rilis WhatsApp' : 'Isi link dan rilis', '', st === 'done' && !i.edit.length);
+  else if (edOk(i)) a = (i.edit.length ? (i.edit.length > 3 ? btn('detail', `Download ${i.edit.length} ${files}`, 'down', st === 'post') : fileBtns(i.edit, files, st === 'post' && !canAir(i))) : '') + (st === 'post' ? btn('caption', 'Salin caption', 'copy') : '') + btn('rilis', st === 'done' ? 'Rilis WhatsApp' : 'Isi link dan rilis', '', st === 'done' && !i.edit.length);
   return `<article data-row="${i.row}"><div class="ttl">${logo(i.account)}<h3>${esc(i.title || 'Judul belum ditulis')}</h3></div>
   <p class="meta">${editor(i.creator)}<span>File <b>${esc(i.fileName)}</b></span>${i.account ? `<span>${esc(i.account)}</span>` : ''}${i.carousel ? '<span>Carousel</span>' : ''}${i.stamp ? `<span>${esc(i.stamp)}</span>` : ''}${i.ready && !i.caption ? '<span class="err">Caption kosong</span>' : ''}</p>
-  ${steps(i)}<div class="act">${pvBtn(i)}${a}${btn('detail', 'Detail')}</div></article>`;
+  ${steps(i)}${airInfo(i)}<div class="act">${v === 'vo' || v === 'edit' ? '' : airBtn(i)}${pvBtn(i)}${a}${btn('detail', 'Detail')}</div></article>`;
 }
 
 /* Preview editan lewat pemutar Drive, lengkap dengan caption supaya bisa dicocokkan sebelum upload. */
@@ -344,6 +358,70 @@ function previewEdit(i, n = 0) {
   <div class="act">${fileBtns([u], i.carousel ? 'gambar' : 'video', true)}${link(web(u), 'Buka di Drive')}${btn('up-edit', 'Ganti editan', 'up')}</div></section>
   <section><p class="meta">${editor(i.creator)}<span>File <b>${esc(i.fileName)}</b></span>${i.account ? `<span>${esc(i.account)}</span>` : ''}</p><h3>Caption</h3><p class="txt">${esc(i.caption || 'Belum diisi di sheet.')}</p><div class="act">${i.caption ? btn('caption', 'Salin caption', 'copy') : ''}</div></section>`);
 }
+
+/* ---------- ACC tayang ----------
+   Server mengirim i.tayang: {status, jadwal, oleh, waktu, platform, cover, catatan, pesan, code}. Claude di laptop yang mengupload. */
+const HANDLE = {tiktok: '@birosuararakyat', instagram: '@birosuararakyat', youtube: '@BiroSuaraRakyat', facebook: 'birosuararakyat', threads: '@birosuararakyat'};
+const LIMIT = {tiktok: 2200, instagram: 2200, threads: 500, youtube: 5000, facebook: 60000};
+const AUTO = ['instagram', 'threads'], LATER = {facebook: 'Otomatis dari Instagram', tiktok: 'Upload manual dulu', youtube: 'Upload manual dulu'};
+const lockOf = (i, p) => i.links[p] ? 'Sudah tayang' : LATER[p] || '';
+const canAir = i => S.ws === 'bsr' && !!i.tayang && i.ready && i.edit.length > 0 && !i.uploaded && AUTO.some(p => !i.links[p]);
+const canAcc = i => canAir(i) && i.tayang.status !== 'sedang upload';
+const when = t => t.jadwal ? Date.parse(t.jadwal.replace(' ', 'T') + ':00+07:00') : 0;
+const wib = ms => new Intl.DateTimeFormat('id-ID', {timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}).format(ms) + ' WIB';
+const wibInput = ms => new Date(ms + 7 * 36e5).toISOString().slice(0, 16);
+const AIRED = {'menunggu acc': ['Menunggu ACC', ''], revisi: ['Perlu revisi', 'b'], 'siap tayang': ['Siap tayang', 'y'], terjadwal: ['Terjadwal', 'y'], 'sedang upload': ['Sedang diupload', 'y'], tayang: ['Tayang', 'y'], gagal: ['Gagal', 'b']};
+
+function airInfo(i) {
+  if (!canAir(i)) return '';
+  const t = i.tayang, late = t.status === 'terjadwal' && Date.now() - when(t) > 36e5, [name, c] = late ? ['Jadwal terlewat', 'b'] : AIRED[t.status] || [t.status, 'b'];
+  const live = cur().platforms.filter(p => i.links[p]).map(p => PLAT[p]), plan = t.platform.filter(p => !i.links[p]).map(p => PLAT[p]), acc = t.status === 'siap tayang' || t.status === 'terjadwal';
+  return `<div class="tv"><p class="meta"><span class="pill ${c}">${esc(name)}</span>${t.status === 'terjadwal' ? `<b>${esc(wib(when(t)))}</b>` : ''}${acc ? `<span>ACC ${esc(t.oleh)}</span>` : ''}</p>
+  ${acc ? `<p>Ke ${esc(plan.join(', '))}</p>` : ''}${live.length ? `<p style="color:var(--ok)">Sudah tayang di ${esc(live.join(', '))}</p>` : ''}${t.status === 'revisi' ? `<p><b>Revisi dari</b> ${esc(t.catatan)}</p>` : ''}${t.pesan ? `<p class="err">${esc(t.pesan)}</p>` : ''}${late ? '<p class="err">Lewat lebih dari 60 menit, jadi perlu ACC ulang.</p>' : t.status === 'siap tayang' ? '<p class="hint">Tulis "posting BSR" di chat project supaya Claude mulai mengupload.</p>' : ''}</div>`;
+}
+const airBtn = i => !canAcc(i) ? '' : i.tayang.status === 'siap tayang' || i.tayang.status === 'terjadwal' ? btn('air-open', 'Lihat atau ubah ACC', 'eye') : btn('air-open', 'Upload konten ini', 'up', true);
+
+const player = i => window.BSR_MOCK ? '<p class="empty" style="margin:0">Di dashboard asli, video editan diputar di sini.</p>' : `<div class="pvb"><iframe class="pv" src="https://drive.google.com/file/d/${fileId(i.edit.find(fileId) || '')}/preview" title="Preview ${esc(i.fileName)}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
+
+function airOpen(i) {
+  S.open = i;
+  const t = i.tayang, on = t.status === 'siap tayang' || t.status === 'terjadwal', later = t.status === 'terjadwal' && when(t) > Date.now();
+  openDlg('Cek akhir sebelum tayang', `<section><p><b>${esc(i.title)}</b></p>${player(i)}<p class="meta">${editor(i.creator)}<span>File <b>${esc(i.fileName)}</b></span></p></section>
+  <section><h3>Cover</h3><p class="hint">${t.cover.length ? 'Cover sudah ada.' : 'Opsional. Tanpa cover, platform memakai potongan videonya.'}</p><div class="act">${t.cover.map(u => link(web(u), 'Lihat cover', 'eye')).join('')}${btn('up-cover', t.cover.length ? 'Ganti cover' : 'Upload cover', 'up')}</div></section>
+  <section><label>Caption<textarea id="airCap" style="min-height:170px">${esc(i.caption)}</textarea></label><p class="hint" id="airN"></p></section>
+  <section><h3>Tayang di</h3><div class="pk">${cur().platforms.map(p => { const l = lockOf(i, p); return `<label class="ck"><input type="checkbox" data-p="${p}"${l ? ' disabled' : !on || t.platform.includes(p) ? ' checked' : ''}><span>${PLAT[p]}<small>${esc(l || HANDLE[p])}</small></span></label>`; }).join('')}</div></section>
+  <section><h3>Waktu tayang</h3><div class="seg" id="airWhen" role="group" aria-label="Waktu tayang"><button data-when="now" aria-pressed="${!later}">Tayang sekarang</button><button data-when="later" aria-pressed="${later}">Pilih jam</button></div>
+  <label id="airAtL"${later ? '' : ' hidden'}>Tanggal dan jam (WIB)<input type="datetime-local" id="airAt" value="${wibInput(later ? when(t) : Math.ceil((Date.now() + 6e5) / 18e5) * 18e5)}"></label></section>
+  <section><label>PIN ACC kamu<input id="airPin" type="password" autocomplete="off"></label>
+  <p class="err" id="airE" role="alert"></p><div class="act">${btn('air-acc', on ? 'Simpan ACC baru' : 'ACC dan upload', 'up', true)}${on ? btn('air-batal', 'Batalkan ACC', 'x') : ''}</div><p class="hint">Kalau video, caption, atau cover berubah setelah ini, ACC batal sendiri.</p></section>
+  <section><details><summary>Minta revisi ke editor</summary><div style="display:grid;gap:9px;margin-top:8px"><label>Catatan revisi<textarea id="airNote"></textarea></label><div class="act">${btn('air-revisi', 'Kirim catatan revisi')}</div><p class="hint">PIN ACC di atas perlu diisi juga.</p></div></details></section>`);
+  airCheck();
+}
+const airPick = () => [...document.querySelectorAll('#dlgB [data-p]:checked')].map(x => x.dataset.p);
+function airCheck() {
+  const n = [...$('airCap').value.trim()].length, over = airPick().filter(p => n > LIMIT[p]);
+  $('airN').textContent = `${n} karakter.` + (over.length ? ` Terlalu panjang untuk ${over.map(p => `${PLAT[p]} (maksimal ${LIMIT[p]})`).join(', ')}.` : '');
+  $('airN').className = over.length ? 'err' : 'hint';
+  return over.length ? 'Pendekkan caption, atau hapus centang platform yang tidak muat.' : '';
+}
+async function airAct(a, b) {
+  const i = S.open, pin = $('airPin').value.trim(), later = !$('airAtL').hidden, at = $('airAt').value, cap = $('airCap').value.trim(), note = $('airNote').value.trim();
+  const who = !pin ? 'Isi PIN ACC.' : '';
+  const bad = a === 'air-acc' ? (!cap ? 'Caption masih kosong.' : !airPick().length ? 'Pilih minimal satu platform.' : airCheck() || (later && !(Date.parse(at + ':00+07:00') > Date.now()) ? 'Jam tayang harus setelah sekarang.' : who)) : a === 'air-revisi' ? (!note ? 'Tulis catatan revisinya.' : who) : '';
+  const err = m => { $('airE').textContent = m; if (m) $('airE').scrollIntoView({block: 'center'}); };
+  err(bad); if (bad) return;
+  const base = {...ref(i), code: i.tayang.code, accPin: pin}; b.disabled = true;
+  try {
+    const out = await (a === 'air-acc' ? call('accTayang', {...base, caption: cap, platform: airPick(), jadwal: later ? at.replace('T', ' ') : ''}) : a === 'air-revisi' ? call('revisiTayang', {...base, catatan: note}) : call('batalTayang', ref(i)));
+    Object.assign(i, out.item); $('dlg').close(); render();
+    say(a === 'air-acc' ? (later ? 'ACC tersimpan. Tulis "posting BSR" di chat project supaya jadwalnya dipasang.' : 'ACC tersimpan. Tulis "posting BSR" di chat project supaya Claude mulai.') : a === 'air-revisi' ? 'Catatan revisi terkirim.' : 'ACC dibatalkan.', 8000);
+  } catch (e) { b.disabled = false; err(e.message); }
+}
+document.addEventListener('click', e => {
+  const w = e.target.closest('[data-when]');
+  if (w) { $('airWhen').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === w)); $('airAtL').hidden = w.dataset.when === 'now'; }
+});
+document.addEventListener('input', e => { if (e.target.id === 'airCap' || e.target.dataset.p) airCheck(); });
 
 /* ---------- Dialog ---------- */
 function openDlg(title, html) { $('dlgT').textContent = title; $('dlgB').innerHTML = html; if (!$('dlg').open) $('dlg').showModal(); $('dlg').scrollTop = 0; }
@@ -394,7 +472,7 @@ async function saveRilis(b) {
 let pending = null;
 function pick(i, kind) {
   pending = {i, kind, r: ref(i)};
-  $('file').accept = kind === 'vo' ? 'audio/*,video/*' : i.carousel ? 'image/*,video/*' : 'video/*';
+  $('file').accept = kind === 'cover' ? 'image/jpeg,image/png' : kind === 'vo' ? 'audio/*,video/*' : i.carousel ? 'image/*,video/*' : 'video/*';
   $('file').multiple = kind === 'raw' || kind === 'edit' && i.carousel; $('file').value = ''; $('file').click();
 }
 const b64 = blob => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1)); r.onerror = () => no(new Error('File tidak bisa dibaca.')); r.readAsDataURL(blob); });
@@ -433,7 +511,7 @@ async function sendFile(f, base, kind, progress) {
 const setUrls = (i, kind, urls) => Object.values(S.data).flatMap(d => d.items).filter(x => x === i || kind === 'raw' && x.rawKey === i.rawKey && x.rawShared).forEach(x => x[kind] = urls);
 
 async function upload(files, {i, kind, r}) {
-  const total = files.reduce((n, f) => n + f.size, 0), label = {vo: i.voName, raw: i.rawName, edit: i.fileName}[kind];
+  const total = files.reduce((n, f) => n + f.size, 0), label = {vo: i.voName, raw: i.rawName, edit: i.fileName, cover: i.fileName + ' Cover'}[kind];
   const box = say('', 0), t = document.createElement('span'), p = document.createElement('progress'); p.max = 1; p.value = 0; box.append(t, p);
   const show = n => { p.value = n / total; t.textContent = `Mengupload ${label}, ${Math.round(100 * n / total)}%. Jangan tutup halaman.`; };
   show(0); S.uploads++;
@@ -442,8 +520,13 @@ async function upload(files, {i, kind, r}) {
     for (const f of files) { ids.push(await sendFile(f, r, kind, n => show(sent + n))); sent += f.size; show(sent); }
     t.textContent = 'Menyimpan link ke sheet…';
     const out = await call('finishUpload', {...r, kind, ids});
-    setUrls(i, kind, out.urls);
-    say(label + ' tersimpan di Drive dan sheet.'); render(); if ($('dlg').open && S.open === i && !$('bulk')) detail(i);
+    if (kind !== 'cover') setUrls(i, kind, out.urls);
+    say(label + ' tersimpan di Drive dan sheet.');
+    if (i.tayang && (kind === 'cover' || kind === 'edit') && S.data[r.ws + r.year]) {
+      const d = await call('load', {ws: r.ws, year: r.year, tabId: r.tabId}), f = d.items.find(x => x.row === i.row && x.title === i.title);
+      if (f) { i.edit = f.edit; i.tayang = f.tayang; }
+    }
+    render(); if ($('dlg').open && S.open === i) { if ($('airCap')) { const c = $('airCap').value; airOpen(i); $('airCap').value = c; airCheck(); } else if (!$('bulk')) detail(i); }
   } catch (e) { say('Upload gagal: ' + e.message, 12000); }
   finally { box.remove(); S.uploads--; }
 }
@@ -476,7 +559,7 @@ async function settings() {
   openDlg('Pengaturan', '<p>Memuat…</p>');
   try {
     const s = await call('getSettings', {year: S.year});
-    $('dlgB').innerHTML = `<section>${[['bsr','Link sheet BSR ' + S.year],['clip','Link sheet clipper ' + S.year],['folder','Link folder Drive']].map(([k, t]) => `<label>${t}<input id="s-${k}" type="url" value="${esc(s[k])}"></label>`).join('')}<label>PIN baru (kosongkan kalau tidak diganti)<input id="s-pin" type="password" autocomplete="new-password"></label><label>Token Claude untuk tombol Cek sosmed ${s.hasToken ? '(sudah terisi, kosongkan kalau tidak diganti)' : '(belum diisi)'}<input id="s-token" type="password" autocomplete="off"></label></section><div class="act">${btn('save-set', 'Simpan pengaturan', '', true)}</div>`;
+    $('dlgB').innerHTML = `<section>${[['bsr','Link sheet BSR ' + S.year],['clip','Link sheet clipper ' + S.year],['folder','Link folder Drive']].map(([k, t]) => `<label>${t}<input id="s-${k}" type="url" value="${esc(s[k])}"></label>`).join('')}<label>PIN baru (kosongkan kalau tidak diganti)<input id="s-pin" type="password" autocomplete="new-password"></label>${s.acc.map(x => `${x.ada ? `<label>PIN ACC ${esc(x.nama)} sekarang (isi kalau mau mengganti)<input id="s-old-${x.key}" type="password" autocomplete="off"></label>` : ''}<label>PIN ACC ${esc(x.nama)} ${x.ada ? 'baru (kosongkan kalau tidak diganti)' : '(belum dibuat, minimal 6 karakter)'}<input id="s-acc-${x.key}" data-acc-pin="${x.key}" type="password" autocomplete="off"></label>`).join('')}<label>Token Claude untuk tombol Cek sosmed ${s.hasToken ? '(sudah terisi, kosongkan kalau tidak diganti)' : '(belum diisi)'}<input id="s-token" type="password" autocomplete="off"></label></section><div class="act">${btn('save-set', 'Simpan pengaturan', '', true)}</div>`;
   } catch (e) { $('dlgB').innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
 
@@ -509,6 +592,8 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-act]'); if (!b) return;
   const a = b.dataset.act, row = b.closest('[data-row]')?.dataset.row, i = row ? cur().items.find(x => x.row === Number(row)) : S.open;
   if (a === 'detail' || a === 'script') detail(i);
+  else if (a === 'air-open') airOpen(i);
+  else if (a.startsWith('air-')) airAct(a, b);
   else if (a === 'rilis') rilis(i);
   else if (a === 'gabung') gabung(i);
   else if (a === 'preview') previewEdit(i);
@@ -521,14 +606,14 @@ document.addEventListener('click', async e => {
   }
   else if (a === 'stamp') copy(i.stamp, 'Timestamp tersalin.');
   else if (a === 'copy-script') copy(i.script, 'Script tersalin.');
-  else if (/^up-(vo|raw|edit)$/.test(a)) pick(i, a.slice(3));
+  else if (/^up-(vo|raw|edit|cover)$/.test(a)) pick(i, a.slice(3));
   else if (a === 'save-rilis') saveRilis(b);
   else if (/^set-(vo|raw|edit)$/.test(a)) {
     const k = a.slice(4); b.disabled = true;
     try { const out = await call('setLink', {...ref(i), kind: k, url: $('url-' + k).value}); setUrls(i, k, out.urls); say('Link tersimpan di sheet.'); render(); detail(i); } catch (x) { say(x.message, 9000); b.disabled = false; }
   } else if (a === 'save-set') {
     const pin = $('s-pin').value.trim(); b.disabled = true;
-    try { await call('saveSettings', {year: S.year, bsr: $('s-bsr').value, clip: $('s-clip').value, folder: $('s-folder').value, newPin: pin, newToken: $('s-token').value.trim()}); if (pin) { S.pin = pin; store.set('pin', pin); } S.data = {}; S.day = null; $('dlg').close(); render(); load(); say('Pengaturan tersimpan.'); } catch (x) { say(x.message, 9000); b.disabled = false; }
+    try { await call('saveSettings', {year: S.year, bsr: $('s-bsr').value, clip: $('s-clip').value, folder: $('s-folder').value, newPin: pin, acc: Object.fromEntries([...document.querySelectorAll('[data-acc-pin]')].map(x => [x.dataset.accPin, {baru: x.value.trim(), lama: $('s-old-' + x.dataset.accPin)?.value.trim()}])), newToken: $('s-token').value.trim()}); if (pin) { S.pin = pin; store.set('pin', pin); } S.data = {}; S.day = null; $('dlg').close(); render(); load(); say('Pengaturan tersimpan.'); } catch (x) { say(x.message, 9000); b.disabled = false; }
   }
 });
 addEventListener('beforeunload', e => { if (S.uploads) e.preventDefault(); });
