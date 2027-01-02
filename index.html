@@ -120,13 +120,17 @@ progress{width:100%;height:8px;display:block;margin-top:8px;accent-color:#a9dcff
 .tile b{display:block;font-size:26px;line-height:1.2;font-weight:600}
 .box{border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:14px;background:var(--bg)}
 .box h3{font-size:17px}
-.hb{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 12px;align-items:center;margin-top:12px;font-size:15px}
+.hb{display:grid;grid-template-columns:136px minmax(0,1fr);gap:4px 12px;align-items:center;margin-top:12px;font-size:15px}
 .hb>div{display:flex;align-items:center;gap:8px;white-space:nowrap}
-.hb i{display:block;height:18px;min-width:2px;background:#257de0;border-radius:0 4px 4px 0}
+.hb div i{display:block;height:18px;min-width:2px;background:var(--c);border-radius:0 4px 4px 0}
 .cols{display:flex;align-items:flex-end;gap:2px;height:170px;border-bottom:1px solid var(--line);margin-top:26px;position:relative}
-.cols button{flex:1;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;align-items:flex-end}
-.cols i{display:block;width:100%;max-width:24px;background:#257de0;border-radius:4px 4px 0 0}
-.cols button:hover i,.cols button:focus-visible i{background:#0b5688}
+.cols button{flex:1;flex-direction:column;justify-content:flex-end;gap:1px;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;align-items:center}
+.cols i{display:block;width:100%;max-width:24px;background:var(--c)}
+.cols i:first-child{border-radius:4px 4px 0 0}
+.cols button:hover i,.cols button:focus-visible i{filter:brightness(.8)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.leg{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:14px}
+.leg span,.hb>span{display:inline-flex;align-items:center;gap:7px}
 .cx{display:flex;gap:2px;font-size:12px;color:var(--mute);margin-top:4px}
 .cx span{flex:1;text-align:center;white-space:nowrap}
 #tip{min-height:24px;font-size:15px;margin-top:4px}
@@ -371,6 +375,9 @@ function card(i) {
 
 /* ---------- Statistik per bulan: gabungan dan per platform ---------- */
 const big = n => n == null ? '–' : n < 10000 ? n.toLocaleString('id-ID') : n.toLocaleString('id-ID', {notation: 'compact', maximumFractionDigits: 1});
+/* Warna tetap per platform di semua chart. */
+const WARNA = {tiktok: '#0f9d94', instagram: '#8a3ab9', youtube: '#e5261f', facebook: '#1877f2', threads: '#14181f'};
+const dot = p => `<i class="dot" style="--c:${WARNA[p]}"></i>`;
 const KOLOM = {tonton: 'Tayangan', suka: 'Suka', komentar: 'Komentar', bagikan: 'Bagikan'};
 const HAVE = {tiktok: ['tonton','suka','komentar','bagikan'], instagram: ['tonton','suka','komentar'], youtube: ['tonton','suka','komentar'], facebook: ['tonton'], threads: ['suka','komentar','bagikan']};
 /* Angka satu konten di satu platform, dicocokkan lewat kode posting di dalam linknya. */
@@ -388,17 +395,18 @@ function renderStat() {
   /* Link yang sama di dua baris hanya dihitung sekali. */
   const rows = D.items.filter(i => !S.creator || i.creator === S.creator).map(i => { const by = {}; for (const p of P) { const l = i.links[p]; if (l && !seen.has(l)) { by[p] = statOf(l, p); if (by[p]) seen.add(l); } } return {i, by, all: on.map(p => by[p]).filter(Boolean)}; }).filter(r => r.all.length);
   for (const r of rows) for (const k in KOLOM) r[k] = sum(r.all, k);
-  const pills = `<div class="accs" role="group" aria-label="Platform">${['', ...P].map(p => `<button style="padding-left:14px" data-plat="${p}" aria-pressed="${p === pick}">${p ? PLAT[p] : 'Gabungan'}</button>`).join('')}</div>`;
+  const pills = `<div class="accs" role="group" aria-label="Platform">${['', ...P].map(p => `<button style="padding-left:14px" data-plat="${p}" aria-pressed="${p === pick}">${p ? dot(p) + PLAT[p] : 'Gabungan'}</button>`).join('')}</div>`;
   if (!rows.length) { $('list').innerHTML = pills + `<div class="empty"><p>Belum ada angka untuk ${esc(month)} ${S.year}. Angka muncul setelah konten tayang dan linknya ada di sheet.</p>${S.year > 2026 ? '<p style="margin-top:12px"><button data-act="stat-lalu">Lihat Desember ' + (S.year - 1) + '</button></p>' : ''}</div>`; return; }
   const cols = Object.keys(KOLOM).filter(k => on.some(p => HAVE[p].includes(k))), main = cols[0];
   const tile = (t, v) => `<div class="tile"><span>${t}</span><b>${v}</b></div>`;
   const tiles = `<div class="tiles">${cols.map(k => tile(KOLOM[k], big(sum(rows, k)))).join('')}${tile('Konten', rows.length)}</div>`;
   const per = P.filter(p => HAVE[p].includes('tonton')).map(p => [p, sum(rows.map(r => r.by[p]), 'tonton') || 0]), top = Math.max(1, ...per.map(x => x[1]));
-  const bars = pick ? '' : `<section class="box"><h3>Tayangan per platform</h3><div class="hb">${per.map(([p, v]) => `<span>${PLAT[p]}</span><div><i style="width:calc((100% - 70px) * ${v / top})"></i>${big(v)}</div>`).join('')}</div></section>`;
+  const bars = pick ? '' : `<section class="box"><h3>Tayangan per platform</h3><div class="hb">${per.map(([p, v]) => `<span>${dot(p)}${PLAT[p]}</span><div><i style="--c:${WARNA[p]};width:calc((100% - 70px) * ${v / top})"></i>${big(v)}</div>`).join('')}</div></section>`;
   const d0 = rows[0].i.date, days = new Date(d0.y, d0.m + 1, 0).getDate(), day = Array.from({length: days}, (_, n) => rows.filter(r => r.i.date.d === n + 1)), val = day.map(l => sum(l, main) || 0), hi = Math.max(1, ...val);
-  const chart = `<section class="box"><h3>${KOLOM[main]} per tanggal upload</h3><p id="tip" class="hint" aria-live="polite">Sentuh batang untuk melihat angkanya.</p><div class="cols" style="margin-top:8px">${val.map((v, n) => `<button data-tip="${n + 1} ${MON[d0.m]}: ${big(v)} ${KOLOM[main].toLowerCase()} dari ${day[n].length} konten" aria-label="${n + 1} ${MON[d0.m]}, ${big(v)}"${v ? '' : ' tabindex="-1"'}><i style="height:${v / hi * 100}%"></i></button>`).join('')}</div><div class="cx" aria-hidden="true">${val.map((_, n) => `<span>${n + 1}</span>`).join('')}</div></section>`;
+  const inStack = on.filter(p => HAVE[p].includes(main)), part = day.map(l => inStack.map(p => [p, sum(l.map(r => r.by[p]), main) || 0]).filter(x => x[1]));
+  const chart = `<section class="box"><h3>${KOLOM[main]} per tanggal upload</h3><p id="tip" class="hint" aria-live="polite">Sentuh batang untuk melihat angkanya.</p><div class="cols" style="margin-top:8px">${val.map((v, n) => `<button data-tip="${n + 1} ${MON[d0.m]}: ${big(v)} ${KOLOM[main].toLowerCase()} dari ${day[n].length} konten${part[n].length > 1 ? ' (' + part[n].map(([p, x]) => PLAT[p] + ' ' + big(x)).join(', ') + ')' : ''}" aria-label="${n + 1} ${MON[d0.m]}, ${big(v)}"${v ? '' : ' tabindex="-1"'}>${part[n].map(([p, x]) => `<i style="--c:${WARNA[p]};height:${x / hi * 100}%"></i>`).join('')}</button>`).join('')}</div><div class="cx" aria-hidden="true">${val.map((_, n) => `<span>${n + 1}</span>`).join('')}</div>${inStack.length > 1 ? `<div class="leg">${inStack.map(p => `<span>${dot(p)}${PLAT[p]}</span>`).join('')}</div>` : ''}</section>`;
   const sort = cols.includes(S.sort) ? S.sort : main, best = [...rows].sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1));
-  const line = r => pick ? cols.filter(k => k !== sort).map(k => `<span>${KOLOM[k]} <b>${big(r[k])}</b></span>`).join('') : P.map(p => r.by[p] && HAVE[p].includes(sort) ? `<span>${PLAT[p]} <b>${big(r.by[p][sort])}</b></span>` : '').join('');
+  const line = r => pick ? cols.filter(k => k !== sort).map(k => `<span>${KOLOM[k]} <b>${big(r[k])}</b></span>`).join('') : P.map(p => r.by[p] && HAVE[p].includes(sort) ? `<span>${dot(p)} ${PLAT[p]} <b>${big(r.by[p][sort])}</b></span>` : '').join('');
   const list = `<section class="box"><div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><h3 style="flex:1 1 160px">Urutan konten</h3><select id="sort" aria-label="Urutkan">${cols.map(k => `<option value="${k}"${k === sort ? ' selected' : ''}>${KOLOM[k]} terbanyak</option>`).join('')}</select></div><ol class="rank">${best.map(r => `<li><b>${pick ? `<a href="${esc(web(r.i.links[pick]))}" target="_blank" rel="noopener" style="color:inherit">${esc(r.i.title)}</a>` : esc(r.i.title)}</b><b class="v">${big(r[sort])}</b><p class="meta"><span>${r.i.date.d} ${MON[r.i.date.m].slice(0, 3)}</span>${editor(r.i.creator)}${line(r)}</p></li>`).join('')}</ol></section>`;
   const a = String(S.stats.at).split('-'), notes = [!pick ? 'Bagikan hanya dari TikTok dan Threads.' : '', on.includes('threads') ? 'Tayangan Threads tidak ikut dihitung.' : '', on.includes('facebook') ? 'Facebook hanya tayangan, belum termasuk suka dan komentar.' : '', on.includes('instagram') ? 'Carousel Instagram tidak punya tayangan.' : ''].filter(Boolean);
   $('list').innerHTML = pills + tiles + `<p class="hint" style="margin-top:10px">${a.length === 3 ? `Diperbarui ${+a[2]} ${MON[a[1] - 1]} ${a[0]}. ` : ''}${notes.join(' ')} Angka besar dibulatkan oleh platformnya.</p>` + bars + chart + list;
