@@ -111,6 +111,29 @@ progress{width:100%;height:8px;display:block;margin-top:8px;accent-color:#a9dcff
 .tv{display:grid;gap:4px;font-size:15px}
 .tv p{overflow-wrap:anywhere}
 #apWhen{width:fit-content}
+/* ---------- Statistik ---------- */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin-top:14px}
+.tile{border:1px solid var(--line);border-radius:14px;padding:13px 16px;background:var(--bg)}
+.tile span{font-size:14px;color:var(--mute)}
+.tile b{display:block;font-size:26px;line-height:1.2;font-weight:600}
+.box{border:1px solid var(--line);border-radius:16px;padding:16px 18px;margin-top:14px;background:var(--bg)}
+.box h3{font-size:17px}
+.hb{display:grid;grid-template-columns:118px minmax(0,1fr);gap:4px 12px;align-items:center;margin-top:12px;font-size:15px}
+.hb>div{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.hb i{display:block;height:18px;min-width:2px;background:#257de0;border-radius:0 4px 4px 0}
+.cols{display:flex;align-items:flex-end;gap:2px;height:170px;border-bottom:1px solid var(--line);margin-top:26px;position:relative}
+.cols button{flex:1;height:100%;min-height:0;padding:0;border:0;border-radius:0;background:none;align-items:flex-end}
+.cols i{display:block;width:100%;max-width:24px;background:#257de0;border-radius:4px 4px 0 0}
+.cols button:hover i,.cols button:focus-visible i{background:#0b5688}
+.cx{display:flex;gap:2px;font-size:12px;color:var(--mute);margin-top:4px}
+.cx span{flex:1;text-align:center;white-space:nowrap}
+#tip{min-height:24px;font-size:15px;margin-top:4px}
+.rank{list-style:none;margin:8px 0 0;padding:0}
+.rank li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px;padding-block:12px;border-top:1px solid var(--line)}
+.rank b{font-weight:600;overflow-wrap:anywhere}
+.rank .v{font-size:18px;text-align:right}
+.rank p{grid-column:1/-1}
+@media(max-width:600px){.cx span:nth-child(even){visibility:hidden}}
 #gate{max-width:400px;margin:12vh auto;padding:26px;background:#fff;border:1px solid var(--line);border-radius:18px;width:calc(100% - 32px);display:grid;gap:14px}
 #gate h2{font-size:32px;line-height:1.05;font-weight:600}
 @media(prefers-reduced-motion:no-preference){.days{scroll-behavior:smooth}}
@@ -142,6 +165,7 @@ progress{width:100%;height:8px;display:block;margin-top:8px;accent-color:#a9dcff
       <div class="seg" id="year" role="group" aria-label="Tahun content plan"></div>
       <select id="month" aria-label="Bulan"></select>
       <select id="creator" aria-label="Editor"></select>
+      <button id="statB"></button>
       <a class="btn" id="sheet" target="_blank" rel="noopener">Buka sheet</a>
     </div>
     <div id="list"></div>
@@ -233,7 +257,7 @@ function render() {
   $('mark').innerHTML = logo(S.ws === 'bsr' ? 'bsr' : S.account || 'bsr', 'big'); $('name').textContent = S.ws === 'bsr' ? 'Biro Suara Rakyat' : S.account || 'Clipper';
   $('year').innerHTML = YEARS.map(y => `<button data-year="${y}" aria-pressed="${y === S.year}">${y}</button>`).join('');
   const D = cur();
-  if (!D) { $('days').innerHTML = $('tabs').innerHTML = $('list').innerHTML = ''; $('dayT').textContent = 'Memuat sheet…'; ['month','account','creator','sheet'].forEach(x => $(x).hidden = true); return; }
+  if (!D) { $('days').innerHTML = $('tabs').innerHTML = $('list').innerHTML = ''; $('dayT').textContent = 'Memuat sheet…'; ['month','account','creator','sheet','statB'].forEach(x => $(x).hidden = true); return; }
   ['month','creator','sheet'].forEach(x => $(x).hidden = false);
   const keys = [...new Set(D.items.map(i => key(i.date)))].sort((a, b) => a - b), now = todayKey();
   if (!keys.includes(S.day)) S.day = keys.includes(now) ? now : keys.find(k => k > now) ?? keys[keys.length - 1];
@@ -246,6 +270,10 @@ function render() {
   $('account').innerHTML = ['', ...accs].map(a => `<button data-acc="${esc(a)}" aria-pressed="${a === S.account}">${logo(a)}${esc(a || 'Semua akun')}</button>`).join(''); $('account').hidden = S.ws !== 'clip';
   $('month').innerHTML = D.tabs.map(t => `<option value="${esc(t.id)}"${t.id === D.tabId ? ' selected' : ''}>${esc(t.name)}</option>`).join('');
   $('sheet').href = web(D.sheetUrl);
+  const stat = S.stat && S.ws === 'bsr';
+  $('statB').hidden = S.ws !== 'bsr'; $('statB').textContent = stat ? 'Kembali ke konten' : 'Statistik'; $('statB').className = stat ? 'pri' : '';
+  $('days').hidden = document.querySelector('nav').hidden = stat;
+  if (stat) return renderStat();
   const left = $('days').scrollLeft, fresh = !$('days').children.length;
   $('days').innerHTML = keys.map(k => { const all = D.items.filter(i => key(i.date) === k), d = all[0].date, n = all.filter(i => i.uploaded).length;
     return `<button data-day="${k}" class="${k === now ? 'now' : ''}" aria-pressed="${k === S.day}">${k === now ? 'Hari ini' : DAY[new Date(d.y, d.m, d.d).getDay()]}<b>${d.d}</b><span>${n}/${all.length}</span></button>`; }).join('');
@@ -337,6 +365,41 @@ function card(i) {
   return `<article data-row="${i.row}"><div class="ttl">${logo(i.account)}<h3>${esc(i.title || 'Judul belum ditulis')}</h3></div>
   <p class="meta">${editor(i.creator)}<span>File <b>${esc(i.fileName)}</b></span>${i.account ? `<span>${esc(i.account)}</span>` : ''}${i.carousel ? '<span>Carousel</span>' : ''}${i.stamp ? `<span>${esc(i.stamp)}</span>` : ''}${i.ready && !i.caption ? '<span class="err">Caption kosong</span>' : ''}</p>
   ${steps(i)}${airInfo(i)}<div class="act">${S.view === 'vo' || S.view === 'edit' ? '' : airBtn(i)}${pvBtn(i)}${a}${btn('detail', 'Detail')}</div></article>`;
+}
+
+/* ---------- Statistik per bulan: gabungan dan per platform ---------- */
+const big = n => n == null ? '–' : n < 10000 ? n.toLocaleString('id-ID') : n.toLocaleString('id-ID', {notation: 'compact', maximumFractionDigits: 1});
+const KOLOM = {tonton: 'Tayangan', suka: 'Suka', komentar: 'Komentar', bagikan: 'Bagikan'};
+const HAVE = {tiktok: ['tonton','suka','komentar','bagikan'], instagram: ['tonton','suka','komentar'], youtube: ['tonton','suka','komentar'], facebook: ['tonton'], threads: ['suka','komentar','bagikan']};
+/* Angka satu konten di satu platform, dicocokkan lewat kode posting di dalam linknya. */
+const statOf = (link, p) => { let o = null; if (link) for (const k in S.stats.data[p] || {}) if (link.includes(k)) o = {...o, ...S.stats.data[p][k]}; return o; };
+const sum = (list, k) => { const v = list.map(x => x?.[k]).filter(x => x != null); return v.length ? v.reduce((a, b) => a + b, 0) : null; };
+async function loadStat() {
+  try { S.stats = await call('stat', {}); } catch (e) { S.stats = null; S.statErr = e.message; }
+  if (S.stat && cur()) render();
+}
+function renderStat() {
+  const D = cur(), month = D.tabs.find(t => t.id === D.tabId)?.name || '';
+  $('dayT').textContent = `Statistik ${month} ${S.year}`;
+  if (!S.stats) { $('list').innerHTML = `<p class="empty">${esc(S.statErr || 'Memuat statistik…')}</p>`; return; }
+  const P = D.platforms.filter(p => HAVE[p]), pick = P.includes(S.plat) ? S.plat : '', on = pick ? [pick] : P, seen = new Set();
+  /* Link yang sama di dua baris hanya dihitung sekali. */
+  const rows = D.items.filter(i => !S.creator || i.creator === S.creator).map(i => { const by = {}; for (const p of P) { const l = i.links[p]; if (l && !seen.has(l)) { by[p] = statOf(l, p); if (by[p]) seen.add(l); } } return {i, by, all: on.map(p => by[p]).filter(Boolean)}; }).filter(r => r.all.length);
+  for (const r of rows) for (const k in KOLOM) r[k] = sum(r.all, k);
+  const pills = `<div class="accs" role="group" aria-label="Platform">${['', ...P].map(p => `<button style="padding-left:14px" data-plat="${p}" aria-pressed="${p === pick}">${p ? PLAT[p] : 'Gabungan'}</button>`).join('')}</div>`;
+  if (!rows.length) { $('list').innerHTML = pills + `<div class="empty"><p>Belum ada angka untuk ${esc(month)} ${S.year}. Angka muncul setelah konten tayang dan linknya ada di sheet.</p>${S.year > 2026 ? '<p style="margin-top:12px"><button data-act="stat-lalu">Lihat Desember ' + (S.year - 1) + '</button></p>' : ''}</div>`; return; }
+  const cols = Object.keys(KOLOM).filter(k => on.some(p => HAVE[p].includes(k))), main = cols[0];
+  const tile = (t, v) => `<div class="tile"><span>${t}</span><b>${v}</b></div>`;
+  const tiles = `<div class="tiles">${cols.map(k => tile(KOLOM[k], big(sum(rows, k)))).join('')}${tile('Konten', rows.length)}</div>`;
+  const per = P.filter(p => HAVE[p].includes('tonton')).map(p => [p, sum(rows.map(r => r.by[p]), 'tonton') || 0]), top = Math.max(1, ...per.map(x => x[1]));
+  const bars = pick ? '' : `<section class="box"><h3>Tayangan per platform</h3><div class="hb">${per.map(([p, v]) => `<span>${PLAT[p]}</span><div><i style="width:calc((100% - 70px) * ${v / top})"></i>${big(v)}</div>`).join('')}</div></section>`;
+  const d0 = rows[0].i.date, days = new Date(d0.y, d0.m + 1, 0).getDate(), day = Array.from({length: days}, (_, n) => rows.filter(r => r.i.date.d === n + 1)), val = day.map(l => sum(l, main) || 0), hi = Math.max(1, ...val);
+  const chart = `<section class="box"><h3>${KOLOM[main]} per tanggal upload</h3><p id="tip" class="hint" aria-live="polite">Sentuh batang untuk melihat angkanya.</p><div class="cols" style="margin-top:8px">${val.map((v, n) => `<button data-tip="${n + 1} ${MON[d0.m]}: ${big(v)} ${KOLOM[main].toLowerCase()} dari ${day[n].length} konten" aria-label="${n + 1} ${MON[d0.m]}, ${big(v)}"${v ? '' : ' tabindex="-1"'}><i style="height:${v / hi * 100}%"></i></button>`).join('')}</div><div class="cx" aria-hidden="true">${val.map((_, n) => `<span>${n + 1}</span>`).join('')}</div></section>`;
+  const sort = cols.includes(S.sort) ? S.sort : main, best = [...rows].sort((a, b) => (b[sort] ?? -1) - (a[sort] ?? -1));
+  const line = r => pick ? cols.filter(k => k !== sort).map(k => `<span>${KOLOM[k]} <b>${big(r[k])}</b></span>`).join('') : P.map(p => r.by[p] && HAVE[p].includes(sort) ? `<span>${PLAT[p]} <b>${big(r.by[p][sort])}</b></span>` : '').join('');
+  const list = `<section class="box"><div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center"><h3 style="flex:1 1 160px">Urutan konten</h3><select id="sort" aria-label="Urutkan">${cols.map(k => `<option value="${k}"${k === sort ? ' selected' : ''}>${KOLOM[k]} terbanyak</option>`).join('')}</select></div><ol class="rank">${best.map(r => `<li><b>${pick ? `<a href="${esc(web(r.i.links[pick]))}" target="_blank" rel="noopener" style="color:inherit">${esc(r.i.title)}</a>` : esc(r.i.title)}</b><b class="v">${big(r[sort])}</b><p class="meta"><span>${r.i.date.d} ${MON[r.i.date.m].slice(0, 3)}</span>${editor(r.i.creator)}${line(r)}</p></li>`).join('')}</ol></section>`;
+  const a = String(S.stats.at).split('-'), notes = [!pick ? 'Bagikan hanya dari TikTok dan Threads.' : '', on.includes('threads') ? 'Tayangan Threads tidak ikut dihitung.' : '', on.includes('facebook') ? 'Facebook hanya tayangan, belum termasuk suka dan komentar.' : '', on.includes('instagram') ? 'Carousel Instagram tidak punya tayangan.' : ''].filter(Boolean);
+  $('list').innerHTML = pills + tiles + `<p class="hint" style="margin-top:10px">${a.length === 3 ? `Diperbarui ${+a[2]} ${MON[a[1] - 1]} ${a[0]}. ` : ''}${notes.join(' ')} Angka besar dibulatkan oleh platformnya.</p>` + bars + chart + list;
 }
 
 /* Preview editan lewat pemutar Drive, lengkap dengan caption supaya bisa dicocokkan sebelum upload. */
@@ -573,7 +636,11 @@ $('tabs').addEventListener('click', e => { const b = e.target.closest('[data-vie
 $('creator').addEventListener('change', e => { S.creator = e.target.value; store.set('creator', S.creator); render(); });
 $('account').addEventListener('click', e => { const b = e.target.closest('[data-acc]'); if (!b) return; S.account = b.dataset.acc; store.set('account', S.account); render(); });
 $('month').addEventListener('change', e => { S.day = null; $('days').innerHTML = ''; load(Number(e.target.value)); });
-$('reload').addEventListener('click', () => load());
+$('reload').addEventListener('click', () => { load(); if (S.stat) loadStat(); });
+$('statB').addEventListener('click', () => { S.stat = !S.stat; if (!S.stat) $('days').innerHTML = ''; render(); if (S.stat) loadStat(); });
+$('list').addEventListener('click', e => { const b = e.target.closest('[data-plat]'); if (b) { S.plat = b.dataset.plat; render(); } });
+$('list').addEventListener('change', e => { if (e.target.id === 'sort') { S.sort = e.target.value; render(); } });
+for (const ev of ['pointerover', 'focusin', 'click']) $('list').addEventListener(ev, e => { const b = e.target.closest('[data-tip]'); if (b) $('tip').textContent = b.dataset.tip; });
 $('gear').addEventListener('click', settings);
 $('dlgX').addEventListener('click', () => $('dlg').close());
 $('dlg').addEventListener('close', () => $('dlgB').querySelectorAll('iframe').forEach(f => f.remove()));
@@ -592,6 +659,7 @@ document.addEventListener('click', async e => {
   if (a === 'detail' || a === 'script') detail(i);
   else if (a === 'air-open') airOpen(i, b.dataset.to);
   else if (a.startsWith('air-')) airAct(a, b);
+  else if (a === 'stat-lalu') { S.year--; S.day = null; $('days').innerHTML = ''; render(); load(); }
   else if (a === 'rilis') rilis(i);
   else if (a === 'gabung') gabung(i);
   else if (a === 'preview') previewEdit(i);
