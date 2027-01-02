@@ -357,10 +357,13 @@ function previewEdit(i, n = 0) {
 const HANDLE = {tiktok: '@birosuararakyat', instagram: '@birosuararakyat', youtube: '@BiroSuaraRakyat', facebook: 'birosuararakyat', threads: '@birosuararakyat'};
 const LIMIT = {tiktok: 2200, instagram: 2200, threads: 500, youtube: 5000, facebook: 60000};
 /* Satu tombol per platform. Yang belum ada di sini masih diupload manual; Facebook ikut dari Instagram. */
-const AUTO = ['instagram', 'threads'];
+const AUTO = ['instagram', 'threads', 'youtube'];
+const airTo = i => AUTO.filter(p => !i.links[p] && !(i.carousel && p === 'youtube'));
+/* Judul YouTube maksimal 100 karakter, dipotong di batas kata. */
+const ytTitle = t => { t = String(t).trim(); return t.length <= 100 ? t : t.slice(0, 101).replace(/\s+\S*$/, '').slice(0, 100); };
 /* Platform yang sudah di-ACC dan belum tayang. Satu konten punya satu jam tayang, jadi ACC berikutnya ikut membawa yang ini. */
 const pendingOf = i => i.tayang.status === 'siap tayang' || i.tayang.status === 'terjadwal' ? i.tayang.platform.filter(p => !i.links[p]) : [];
-const canAir = i => S.ws === 'bsr' && !!i.tayang && i.ready && i.edit.length > 0 && !i.uploaded && AUTO.some(p => !i.links[p]);
+const canAir = i => S.ws === 'bsr' && !!i.tayang && i.ready && i.edit.length > 0 && !i.uploaded && airTo(i).length > 0;
 const canAcc = i => canAir(i) && i.tayang.status !== 'sedang upload';
 const when = t => t.jadwal ? Date.parse(t.jadwal.replace(' ', 'T') + ':00+07:00') : 0;
 const wib = ms => new Intl.DateTimeFormat('id-ID', {timeZone: 'Asia/Jakarta', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}).format(ms) + ' WIB';
@@ -374,7 +377,7 @@ function airInfo(i) {
   return `<div class="tv"><p class="meta"><span class="pill ${c}">${esc(name)}</span>${t.status === 'terjadwal' ? `<b>${esc(wib(when(t)))}</b>` : ''}${acc ? `<span>ACC ${esc(t.oleh)}</span>` : ''}</p>
   ${acc ? `<p>Ke ${esc(plan.join(', '))}</p>` : ''}${live.length ? `<p style="color:var(--ok)">Sudah tayang di ${esc(live.join(', '))}</p>` : ''}${t.status === 'revisi' ? `<p><b>Revisi dari</b> ${esc(t.catatan)}</p>` : ''}${t.pesan ? `<p class="err">${esc(t.pesan)}</p>` : ''}${late ? '<p class="err">Lewat lebih dari 60 menit, jadi perlu ACC ulang.</p>' : t.status === 'siap tayang' ? '<p class="hint">Tulis "posting BSR" di chat project supaya Claude mulai mengupload.</p>' : ''}</div>`;
 }
-const airBtn = i => !canAcc(i) ? '' : AUTO.filter(p => !i.links[p]).map(p => pendingOf(i).includes(p) ? `<button data-act="air-open" data-to="${p}">${icon('ok')}${PLAT[p]} sudah di-ACC</button>` : `<button class="pri" data-act="air-open" data-to="${p}">${icon('up')}Upload ke ${PLAT[p]}</button>`).join('');
+const airBtn = i => !canAcc(i) ? '' : airTo(i).map(p => pendingOf(i).includes(p) ? `<button data-act="air-open" data-to="${p}">${icon('ok')}${PLAT[p]} sudah di-ACC</button>` : `<button class="pri" data-act="air-open" data-to="${p}">${icon('up')}Upload ke ${PLAT[p]}</button>`).join('');
 
 const player = i => window.BSR_MOCK ? '<p class="empty" style="margin:0">Di dashboard asli, video editan diputar di sini.</p>' : `<div class="pvb"><iframe class="pv" src="https://drive.google.com/file/d/${fileId(i.edit.find(fileId) || '')}/preview" title="Preview ${esc(i.fileName)}" allow="autoplay; fullscreen" allowfullscreen></iframe></div>`;
 
@@ -384,7 +387,7 @@ function airOpen(i, to = S.air) {
   openDlg('Upload ke ' + PLAT[to], `<section><p><b>${esc(i.title)}</b></p>${player(i)}<p class="meta">${editor(i.creator)}<span>File <b>${esc(i.fileName)}</b></span></p></section>
   <section><h3>Cover</h3><p class="hint">${t.cover.length ? 'Cover sudah ada.' : 'Opsional. Tanpa cover, platform memakai potongan videonya.'}</p><div class="act">${t.cover.map(u => link(web(u), 'Lihat cover', 'eye')).join('')}${btn('up-cover', t.cover.length ? 'Ganti cover' : 'Upload cover', 'up')}</div></section>
   <section><label>Caption<textarea id="airCap" style="min-height:170px">${esc(i.caption)}</textarea></label><p class="hint" id="airN"></p></section>
-  <section><h3>Tayang di</h3><p><b>${PLAT[to]}</b> ${esc(HANDLE[to])}</p>${others ? `<p class="note" style="margin:0">${esc(others)} sudah di-ACC dan belum tayang. Caption dan jam di sini berlaku untuk keduanya.</p>` : ''}</section>
+  <section><h3>Tayang di</h3><p><b>${PLAT[to]}</b> ${esc(HANDLE[to])}</p>${others ? `<p class="note" style="margin:0">${esc(others)} sudah di-ACC dan belum tayang. Caption dan jam di sini berlaku untuk semuanya.</p>` : ''}${to === 'youtube' || pend.includes('youtube') ? `<p>Judul Shorts: <b>${esc(ytTitle(i.title))}</b></p>` : ''}</section>
   <section><h3>Waktu tayang</h3><div class="seg" id="airWhen" role="group" aria-label="Waktu tayang"><button data-when="now" aria-pressed="${!later}">Tayang sekarang</button><button data-when="later" aria-pressed="${later}">Pilih jam</button></div>
   <label id="airAtL"${later ? '' : ' hidden'}>Tanggal dan jam (WIB)<input type="datetime-local" id="airAt" value="${wibInput(later ? when(t) : Math.ceil((Date.now() + 6e5) / 18e5) * 18e5)}"></label></section>
   <section><label>PIN ACC kamu<input id="airPin" type="password" autocomplete="off"></label>
