@@ -355,11 +355,11 @@ function gabung(i) {
   <div class="act">${btn('copy-gab', 'Salin rilis', 'copy', true)}<a class="btn" target="_blank" rel="noopener" href="${esc('https://wa.me/?text=' + encodeURIComponent(t))}">Buka WhatsApp</a></div></section>`);
 }
 
-/* Setelah semua diupload, satu klik memanggil Claude untuk mencari link postingan dan mengisinya ke sheet. */
+/* Khusus clipper: link BSR disimpan langsung oleh Claude setelah auto post. Setelah semua diupload, satu klik memanggil Claude untuk mencari link postingan dan mengisinya ke sheet. */
 function checkPanel() {
   const left = cur().items.filter(i => key(i.date) === S.day && i.ready && !i.uploaded).length, at = cur().checkAt || 0, busy = Date.now() - at < 6e5;
-  if (S.view !== 'all' && S.view !== 'post' || !left || S.day > todayKey()) return '';
-  const nama = S.ws === 'bsr' ? 'BSR' : 'clipper', jam = new Date(at).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
+  if (S.ws === 'bsr' || S.view !== 'all' && S.view !== 'post' || !left || S.day > todayKey()) return '';
+  const nama = 'clipper', jam = new Date(at).toLocaleTimeString('id-ID', {hour: '2-digit', minute: '2-digit'});
   return `<section class="check"><div><b>${busy ? `Claude sedang mengecek sosmed ${nama}` : `Konten ${nama} sudah diupload semua?`}</b><p class="hint">${busy ? `Dipanggil jam ${esc(jam)}. Link yang ketemu akan muncul di sini dan di sheet.` : `Claude akan mencari link ${left} konten ${nama} yang belum lengkap, lalu mengisinya ke sheet.`}</p></div><button data-act="check" class="pri"${busy ? ' disabled' : ''}>${icon(busy ? 'wait' : 'reload')}${busy ? 'Sedang dicek' : 'Cek sosmed ' + nama}</button></section>`;
 }
 
